@@ -13,22 +13,16 @@ window.__ModuleLoader__.load({
       completed: '任务完成',
       interrupted: '任务中断',
       title: 'DSH Notify',
-      intro: '三种状态，三种节奏。提醒音在前台和后台都会播放。',
       enabled: '启用提醒',
       enabledHint: '总开关。关闭后不响铃，也不发送 Windows 系统通知。',
       popup: '显示弹窗',
       popupHint: '关闭后不再发送 Windows 系统通知；提示音仍然播放。',
       volume: '音量',
       timing: '提醒节奏',
-      timingHint: '可按需要调整各状态的间隔、次数与组数；修改后点击空白处或按 Enter 保存。',
-      waitInterval: '等待处理：间隔（秒）',
-      waitCount: '等待处理：最多提醒次数',
-      doneInterval: '任务完成：间隔（秒，次数大于 1 时生效）',
-      doneCount: '任务完成：提醒次数',
-      burstBeats: '任务中断：每组响铃次数',
-      burstSeconds: '任务中断：每组总时长（秒）',
-      burstGap: '任务中断：组间空档（秒）',
-      burstGroups: '任务中断：组数',
+      colState: '状态',
+      colInterval: '重复间隔（秒）',
+      colRate: '组内次数（次/秒）',
+      colExtra: '额外组数（组）',
       previews: '测试效果',
       testHint: '点击即可试听提示音并发送 Windows 系统通知；测试时即使 DSH 在前台也会显示。',
       waitHint: '下行“叮—咚”双音',
@@ -45,22 +39,16 @@ window.__ModuleLoader__.load({
       completed: 'Task completed',
       interrupted: 'Task interrupted',
       title: 'DSH Notify',
-      intro: 'Three states, three rhythms. Cues play in front or in the background.',
       enabled: 'Enable reminders',
       enabledHint: 'Master switch. When off, no sound and no Windows notifications.',
       popup: 'Show popup',
       popupHint: 'When off, Windows notifications are not sent; sounds still play.',
       volume: 'Volume',
       timing: 'Reminder rhythm',
-      timingHint: 'Adjust the interval, repeat count and groups for each state; click outside or press Enter to save.',
-      waitInterval: 'Waiting: interval (seconds)',
-      waitCount: 'Waiting: maximum reminders',
-      doneInterval: 'Completed: interval (seconds, used when count > 1)',
-      doneCount: 'Completed: reminder count',
-      burstBeats: 'Interrupted: beats per group',
-      burstSeconds: 'Interrupted: seconds per group',
-      burstGap: 'Interrupted: gap between groups (seconds)',
-      burstGroups: 'Interrupted: group count',
+      colState: 'State',
+      colInterval: 'Repeat interval (s)',
+      colRate: 'Times per second',
+      colExtra: 'Extra groups',
       previews: 'Test effects',
       testHint: 'Plays the sound and sends a Windows notification; even while DSH is in front.',
       waitHint: 'Descending ding-dong chime',
@@ -75,19 +63,32 @@ window.__ModuleLoader__.load({
     }
 
     const TIMING_SPEC = {
-      waitInterval: { min: 0.5, max: 60, step: 0.5 },
-      waitCount: { min: 1, max: 20, step: 1, integer: true },
-      doneInterval: { min: 1, max: 60, step: 0.5 },
-      doneCount: { min: 1, max: 20, step: 1, integer: true },
-      burstBeats: { min: 1, max: 20, step: 1, integer: true },
-      burstSeconds: { min: 0.2, max: 10, step: 0.1 },
-      burstGap: { min: 0, max: 60, step: 0.5 },
-      burstGroups: { min: 1, max: 20, step: 1, integer: true },
+      waitInterval: { min: 1, max: 60, step: 1, fallback: 3 },
+      waitRate: { min: 1, max: 10, step: 1, fallback: 1 },
+      waitExtraGroups: { min: 0, max: 20, step: 1, fallback: 2 },
+      doneInterval: { min: 1, max: 60, step: 1, fallback: 3 },
+      doneRate: { min: 1, max: 10, step: 1, fallback: 1 },
+      doneExtraGroups: { min: 0, max: 20, step: 1, fallback: 0 },
+      interruptedInterval: { min: 1, max: 60, step: 1, fallback: 2 },
+      interruptedRate: { min: 1, max: 10, step: 1, fallback: 3 },
+      interruptedExtraGroups: { min: 0, max: 20, step: 1, fallback: 2 },
     }
     const TIMING_KEYS = Object.keys(TIMING_SPEC)
-    const DEFAULT_TIMINGS = {
-      waitInterval: 3, waitCount: 3, doneInterval: 3, doneCount: 1,
-      burstBeats: 3, burstSeconds: 1, burstGap: 5, burstGroups: 3,
+    const DEFAULT_TIMINGS = Object.fromEntries(TIMING_KEYS.map((key) => [key, TIMING_SPEC[key].fallback]))
+    const RHYTHM_ROWS = [
+      { kind: 'waiting', intervalKey: 'waitInterval', rateKey: 'waitRate', extraKey: 'waitExtraGroups' },
+      { kind: 'completed', intervalKey: 'doneInterval', rateKey: 'doneRate', extraKey: 'doneExtraGroups' },
+      { kind: 'interrupted', intervalKey: 'interruptedInterval', rateKey: 'interruptedRate', extraKey: 'interruptedExtraGroups' },
+    ]
+    const RHYTHM_GRID = 'minmax(62px, 0.8fr) minmax(82px, 1fr) minmax(100px, 1.2fr) minmax(78px, 0.9fr)'
+    const RHYTHM_HEADING_STYLE = {
+      fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)',
+    }
+    const RHYTHM_INPUT_STYLE = {
+      width: '100%', maxWidth: '104px', minWidth: 0, boxSizing: 'border-box', font: 'inherit', fontSize: '13px',
+      lineHeight: '20px', color: 'var(--dsw-alias-label-primary)', background: 'var(--dsw-alias-bg-layer-1)',
+      border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '8px', padding: '6px 8px',
+      outline: 'none', fontVariantNumeric: 'tabular-nums',
     }
 
     function readTimings(source) {
@@ -95,38 +96,30 @@ window.__ModuleLoader__.load({
       const result = {}
       for (const key of TIMING_KEYS) {
         const spec = TIMING_SPEC[key]
-        let number = Number(input[key])
+        const raw = input[key]
+        let number = raw === '' || raw === null || raw === undefined ? Number.NaN : Number(raw)
         if (!Number.isFinite(number)) number = DEFAULT_TIMINGS[key]
         number = Math.min(spec.max, Math.max(spec.min, number))
-        result[key] = spec.integer ? Math.round(number) : number
+        result[key] = Math.round(number)
       }
       return result
     }
 
-    function formatNumber(number) {
-      return String(Math.round(Number(number) * 100) / 100)
-    }
-
-    function describePattern(kind, timings) {
-      if (kind === 'waiting') {
-        return zh
-          ? `下行“叮—咚”双音 · 每 ${formatNumber(timings.waitInterval)} 秒 1 次，最多 ${timings.waitCount} 次`
-          : `Descending ding-dong chime · every ${formatNumber(timings.waitInterval)} s, up to ${timings.waitCount} times`
+    function rhythmSummary(row, timings) {
+      const groups = timings[row.extraKey] + 1
+      const starts = Array.from({ length: groups }, (_, index) => index * timings[row.intervalKey])
+      const rate = timings[row.rateKey]
+      if (zh) {
+        return `第 ${starts.join('、')} 秒开始一组 · 每组响 ${rate} 次 · 共 ${groups} 组`
       }
-      if (kind === 'completed') {
-        if (timings.doneCount <= 1) return zh ? '上行琶音 · 仅 1 次' : 'Rising arpeggio · plays once'
-        return zh
-          ? `上行琶音 · ${timings.doneCount} 次，间隔 ${formatNumber(timings.doneInterval)} 秒`
-          : `Rising arpeggio · ${timings.doneCount} times, every ${formatNumber(timings.doneInterval)} s`
-      }
-      return zh
-        ? `低沉急促警示音 · 每组 ${formatNumber(timings.burstSeconds)} 秒内 ${timings.burstBeats} 声，空 ${formatNumber(timings.burstGap)} 秒，共 ${timings.burstGroups} 组`
-        : `Low urgent buzzer · ${timings.burstBeats} beats in ${formatNumber(timings.burstSeconds)} s, ${formatNumber(timings.burstGap)} s gap, ${timings.burstGroups} groups`
+      const startText = starts.map((seconds) => `${seconds}s`).join(', ')
+      return `Groups start at ${startText} · ${rate} ${rate === 1 ? 'play' : 'plays'} per group · ${groups} ${groups === 1 ? 'group' : 'groups'} total`
     }
 
     // ---------------------------------------------------------------------
     // Sound: three deliberately different timbres, all generated in the page.
-    // The interval, count and group numbers come from the plugin settings.
+    // Every state uses the same repeat rule: play its one-shot cue at a
+    // per-second rate inside one-second groups, then repeat the groups.
     // ---------------------------------------------------------------------
     let audioCtx = null
     let currentJob = null
@@ -162,37 +155,40 @@ window.__ModuleLoader__.load({
       nodes.push(osc)
     }
 
+    const COMPLETED_MELODY = [
+      [0, 523.25, 0.16],
+      [0.12, 659.25, 0.16],
+      [0.24, 783.99, 0.16],
+      [0.36, 1046.5, 0.5],
+    ]
+
+    // One complete, single-shot cue for the state. Repeating it is handled
+    // only by the shared group scheduler below.
+    function addOneShot(ctx, nodes, kind, volume, at) {
+      if (kind === 'waiting') {
+        pushTone(ctx, nodes, at, 1046.5, 0.2, 'sine', 0.11 * volume)
+        pushTone(ctx, nodes, at + 0.17, 783.99, 0.38, 'sine', 0.1 * volume)
+      } else if (kind === 'completed') {
+        for (const [offset, frequency, duration] of COMPLETED_MELODY) {
+          pushTone(ctx, nodes, at + offset, frequency, duration, 'triangle', 0.13 * volume)
+        }
+      } else if (kind === 'interrupted') {
+        pushTone(ctx, nodes, at, 196, 0.17, 'sawtooth', 0.19 * volume, 150)
+      }
+    }
+
     function addPattern(ctx, nodes, kind, volume, start, timings) {
       const v = Math.max(0, Math.min(100, Number(volume) || 0)) / 100
       if (!(v > 0)) return
+      const row = RHYTHM_ROWS.find((entry) => entry.kind === kind)
+      if (!row) return
       const t = readTimings(timings)
-      if (kind === 'waiting') {
-        for (let n = 0; n < t.waitCount; n += 1) {
-          const at = start + n * t.waitInterval
-          pushTone(ctx, nodes, at, 1046.5, 0.2, 'sine', 0.11 * v)
-          pushTone(ctx, nodes, at + 0.17, 783.99, 0.38, 'sine', 0.1 * v)
-        }
-      } else if (kind === 'completed') {
-        const melody = [
-          [0, 523.25, 0.16],
-          [0.12, 659.25, 0.16],
-          [0.24, 783.99, 0.16],
-          [0.36, 1046.5, 0.5],
-        ]
-        for (let n = 0; n < t.doneCount; n += 1) {
-          const at = start + n * t.doneInterval
-          for (const [offset, frequency, duration] of melody) {
-            pushTone(ctx, nodes, at + offset, frequency, duration, 'triangle', 0.13 * v)
-          }
-        }
-      } else if (kind === 'interrupted') {
-        const spacing = t.burstSeconds / Math.max(1, t.burstBeats)
-        const beatDuration = Math.min(0.17, Math.max(0.05, spacing * 0.55))
-        for (let group = 0; group < t.burstGroups; group += 1) {
-          const groupStart = start + group * (t.burstSeconds + t.burstGap)
-          for (let beat = 0; beat < t.burstBeats; beat += 1) {
-            pushTone(ctx, nodes, groupStart + beat * spacing, 196, beatDuration, 'sawtooth', 0.19 * v, 150)
-          }
+      const rate = t[row.rateKey]
+      const groups = t[row.extraKey] + 1
+      for (let group = 0; group < groups; group += 1) {
+        const groupStart = start + group * t[row.intervalKey]
+        for (let n = 0; n < rate; n += 1) {
+          addOneShot(ctx, nodes, kind, v, groupStart + n / rate)
         }
       }
     }
@@ -322,9 +318,10 @@ window.__ModuleLoader__.load({
     }
 
     function Section(props) {
-      return h('section', { style: { marginTop: '26px' } }, [
-        h('h3', { key: 'h', style: { margin: 0, fontSize: '14px', fontWeight: 500, lineHeight: '20px', color: 'var(--dsw-alias-label-primary)' } }, props.title),
-        h('div', { key: 'b', style: { marginTop: '4px' } }, props.children),
+      const hasTitle = props.title !== undefined
+      return h('section', { style: { marginTop: hasTitle ? '26px' : '0' } }, [
+        hasTitle ? h('h3', { key: 'h', style: { margin: 0, fontSize: '14px', fontWeight: 500, lineHeight: '20px', color: 'var(--dsw-alias-label-primary)' } }, props.title) : null,
+        h('div', { key: 'b', style: { marginTop: hasTitle ? '4px' : '0' } }, props.children),
       ])
     }
 
@@ -385,6 +382,24 @@ window.__ModuleLoader__.load({
         if (typeof runEffectTest === 'function') runEffectTest(kind, draftVolume, timings)
         else previewSound(kind, draftVolume, timings)
       }
+      const timingInput = (row, fieldKey, label, value, disabled = false) => h('input', {
+        key: fieldKey,
+        type: 'number',
+        min: TIMING_SPEC[fieldKey].min,
+        max: TIMING_SPEC[fieldKey].max,
+        step: TIMING_SPEC[fieldKey].step,
+        value,
+        disabled,
+        'aria-label': `${STR[row.kind]} · ${label}`,
+        onChange: (event) => {
+          const next = { ...timingRef.current, [fieldKey]: event.target.value }
+          timingRef.current = next
+          setTimingDrafts(next)
+        },
+        onBlur: () => commitTiming(fieldKey),
+        onKeyDown: (event) => { if (event.key === 'Enter') event.currentTarget.blur() },
+        style: disabled ? { ...RHYTHM_INPUT_STYLE, opacity: 0.55, cursor: 'not-allowed' } : RHYTHM_INPUT_STYLE,
+      })
 
       if (props.view !== 'page') return null
       if (!ready) {
@@ -393,8 +408,7 @@ window.__ModuleLoader__.load({
       const draftTimings = readTimings(timingDrafts)
 
       return h('div', { style: { display: 'flex', flexDirection: 'column', maxWidth: '720px' } }, [
-        h('p', { key: 'intro', style: { margin: 0, fontSize: '13px', lineHeight: '22px', color: 'var(--dsw-alias-label-secondary)' } }, STR.intro),
-        h(Section, { key: 'switch', title: 'DSH Notify' }, [
+        h(Section, { key: 'switch' }, [
           h(Row, {
             key: 'enabled', title: STR.enabled, description: STR.enabledHint, last: false,
           }, h('input', {
@@ -421,34 +435,46 @@ window.__ModuleLoader__.load({
           h('span', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)', minWidth: '38px', textAlign: 'right' } }, `${draftVolume}%`),
         ])),
         h(Section, { key: 'timing', title: STR.timing }, h('div', { style: { display: 'flex', flexDirection: 'column' } }, [
-          h('div', { key: 'hint', style: { padding: '4px 2px 2px', fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' } }, STR.timingHint),
-          ...TIMING_KEYS.map((key, index) => h(Row, {
-            key, title: STR[key], last: index === TIMING_KEYS.length - 1,
-          }, h('input', {
-            type: 'number', min: TIMING_SPEC[key].min, max: TIMING_SPEC[key].max, step: TIMING_SPEC[key].step,
-            value: timingDrafts[key], 'aria-label': STR[key],
-            onChange: (event) => {
-              const next = { ...timingRef.current, [key]: event.target.value }
-              timingRef.current = next
-              setTimingDrafts(next)
-            },
-            onBlur: () => commitTiming(key),
-            onKeyDown: (event) => { if (event.key === 'Enter') event.currentTarget.blur() },
-            style: {
-              flex: 'none', width: '96px', boxSizing: 'border-box', font: 'inherit', fontSize: '13px',
-              lineHeight: '20px', color: 'var(--dsw-alias-label-primary)', background: 'var(--dsw-alias-bg-layer-1)',
-              border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '8px', padding: '6px 10px',
-              outline: 'none',
-            },
-          }))),
+          h('div', { key: 'heading', style: { display: 'grid', gridTemplateColumns: RHYTHM_GRID, columnGap: '12px', alignItems: 'end', padding: '8px 0 6px' } }, [
+            h('span', { key: 'state', style: RHYTHM_HEADING_STYLE }, STR.colState),
+            h('span', { key: 'interval', style: RHYTHM_HEADING_STYLE }, STR.colInterval),
+            h('span', { key: 'rate', style: RHYTHM_HEADING_STYLE }, STR.colRate),
+            h('span', { key: 'extra', style: RHYTHM_HEADING_STYLE }, STR.colExtra),
+          ]),
+          ...RHYTHM_ROWS.map((row) => {
+            const extraGroups = draftTimings[row.extraKey]
+            const noExtraGroups = extraGroups === 0
+            return h('div', {
+              key: row.kind,
+              style: {
+                display: 'grid', gridTemplateColumns: RHYTHM_GRID, columnGap: '12px', rowGap: '4px',
+                alignItems: 'center', padding: '12px 0 10px',
+                borderTop: '0.5px solid var(--dsw-alias-border-l2)',
+              },
+            }, [
+              h('span', {
+                key: 'label', style: { fontSize: '14px', lineHeight: '22px', color: 'var(--dsw-alias-label-primary)' },
+              }, STR[row.kind]),
+              timingInput(row, row.intervalKey, STR.colInterval, noExtraGroups ? '0' : timingDrafts[row.intervalKey], noExtraGroups),
+              timingInput(row, row.rateKey, STR.colRate, timingDrafts[row.rateKey]),
+              timingInput(row, row.extraKey, STR.colExtra, timingDrafts[row.extraKey]),
+              h('div', {
+                key: 'summary',
+                style: {
+                  gridColumn: '1 / -1', marginTop: '2px', fontSize: '12px', lineHeight: '18px',
+                  color: 'var(--dsw-alias-label-secondary)',
+                },
+              }, rhythmSummary(row, draftTimings)),
+            ])
+          }),
         ])),
         h(Section, { key: 'previews', title: STR.previews }, h('div', { style: { display: 'flex', flexDirection: 'column' } }, [
           h('div', { key: 'hint', style: { padding: '4px 2px 2px', fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' } }, STR.testHint),
-          h(Row, { key: 'waiting', title: STR.waiting, description: describePattern('waiting', draftTimings) },
+          h(Row, { key: 'waiting', title: STR.waiting, description: STR.waitHint },
             h(Button, { onClick: () => triggerTest('waiting') }, STR.play)),
-          h(Row, { key: 'completed', title: STR.completed, description: describePattern('completed', draftTimings) },
+          h(Row, { key: 'completed', title: STR.completed, description: STR.doneHint },
             h(Button, { onClick: () => triggerTest('completed') }, STR.play)),
-          h(Row, { key: 'interrupted', title: STR.interrupted, description: describePattern('interrupted', draftTimings), last: true },
+          h(Row, { key: 'interrupted', title: STR.interrupted, description: STR.interruptedHint, last: true },
             h(Button, { onClick: () => triggerTest('interrupted') }, STR.play)),
         ])),
         h('p', { key: 'notes', style: { margin: '22px 0 0', fontSize: '12px', lineHeight: '19px', color: 'var(--dsw-alias-label-secondary)' } }, STR.notes),
