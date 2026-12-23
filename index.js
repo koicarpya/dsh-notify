@@ -20,7 +20,7 @@ function readValue(input) {
   return input && typeof input.get === 'function' ? input.get() : input
 }
 
-function normalizeConfig(raw) {
+export function normalizeConfig(raw) {
   const input = raw && typeof raw === 'object' ? raw : {}
   const volume = Number(readValue(input.volume))
   const timing = (key) => readValue(input[key])
@@ -30,19 +30,39 @@ function normalizeConfig(raw) {
     const clamped = Math.min(max, Math.max(min, number))
     return integer ? Math.round(clamped) : clamped
   }
+  const extraGroups = (key, fallback) => clampNumber(timing(key), fallback, 0, 20, true)
+  const legacyExtraGroups = (key, fallback) => {
+    const value = Number(timing(key))
+    return Number.isFinite(value) ? Math.max(0, Math.min(20, Math.round(value) - 1)) : fallback
+  }
+  const waitExtraGroups = extraGroups('waitExtraGroups', legacyExtraGroups('waitCount', 2))
+  const doneExtraGroups = extraGroups('doneExtraGroups', legacyExtraGroups('doneCount', 0))
+  const interruptedExtraGroups = extraGroups('interruptedExtraGroups', legacyExtraGroups('burstGroups', 2))
+  const legacyInterruptedInterval = (() => {
+    const seconds = Number(timing('burstSeconds'))
+    const gap = Number(timing('burstGap'))
+    return Number.isFinite(seconds) && Number.isFinite(gap) ? seconds + gap : 2
+  })()
   return {
     enabled: readValue(input.enabled) !== false,
     volume: Number.isFinite(volume) ? Math.min(100, Math.max(0, volume)) : 80,
     popup: readValue(input.popup) !== false,
     timings: {
-      waitInterval: clampNumber(timing('waitInterval'), 3, 0.5, 60),
-      waitCount: clampNumber(timing('waitCount'), 3, 1, 20, true),
-      doneInterval: clampNumber(timing('doneInterval'), 3, 1, 60),
-      doneCount: clampNumber(timing('doneCount'), 1, 1, 20, true),
-      burstBeats: clampNumber(timing('burstBeats'), 3, 1, 20, true),
-      burstSeconds: clampNumber(timing('burstSeconds'), 1, 0.2, 10),
-      burstGap: clampNumber(timing('burstGap'), 5, 0, 60),
-      burstGroups: clampNumber(timing('burstGroups'), 3, 1, 20, true),
+      waitInterval: clampNumber(timing('waitInterval'), 3, 1, 60, true),
+      waitRate: clampNumber(timing('waitRate'), 1, 1, 10, true),
+      waitExtraGroups,
+      doneInterval: clampNumber(timing('doneInterval'), 3, 1, 60, true),
+      doneRate: clampNumber(timing('doneRate'), 1, 1, 10, true),
+      doneExtraGroups,
+      interruptedInterval: clampNumber(
+        timing('interruptedInterval'),
+        legacyInterruptedInterval,
+        1,
+        60,
+        true,
+      ),
+      interruptedRate: clampNumber(timing('interruptedRate'), clampNumber(timing('burstBeats'), 3, 1, 10, true), 1, 10, true),
+      interruptedExtraGroups,
     },
   }
 }
@@ -56,14 +76,15 @@ export const Config = z.object({
   enabled: z.boolean().default(true).description('启用提醒（三种提示音与 Windows 系统通知）').volatile(),
   volume: z.number().min(0).max(100).step(5).default(80).description('提示音音量，0 为静音').volatile(),
   popup: z.boolean().default(true).description('当 DSH 不在前台时发送 Windows 系统通知').volatile(),
-  waitInterval: z.number().min(0.5).max(60).default(3).description('等待处理的提醒间隔（秒）').volatile(),
-  waitCount: z.number().min(1).max(20).default(3).description('等待处理的最多提醒次数').volatile(),
-  doneInterval: z.number().min(1).max(60).default(3).description('任务完成的重复间隔（秒，次数大于 1 时生效）').volatile(),
-  doneCount: z.number().min(1).max(20).default(1).description('任务完成的提醒次数').volatile(),
-  burstBeats: z.number().min(1).max(20).default(3).description('任务中断每组响铃次数').volatile(),
-  burstSeconds: z.number().min(0.2).max(10).default(1).description('任务中断每组的总时长（秒）').volatile(),
-  burstGap: z.number().min(0).max(60).default(5).description('任务中断组与组之间的空档（秒）').volatile(),
-  burstGroups: z.number().min(1).max(20).default(3).description('任务中断的组数').volatile(),
+  waitInterval: z.number().min(1).max(60).step(1).default(3).description('等待处理：重复间隔（秒）').volatile(),
+  waitRate: z.number().min(1).max(10).step(1).default(1).description('等待处理：组内次数（次/秒）').volatile(),
+  waitExtraGroups: z.number().min(0).max(20).step(1).default(2).description('等待处理：额外组数（组）').volatile(),
+  doneInterval: z.number().min(1).max(60).step(1).default(3).description('任务完成：重复间隔（秒，仅额外组数大于 0 时生效）').volatile(),
+  doneRate: z.number().min(1).max(10).step(1).default(1).description('任务完成：组内次数（次/秒）').volatile(),
+  doneExtraGroups: z.number().min(0).max(20).step(1).default(0).description('任务完成：额外组数（组）').volatile(),
+  interruptedInterval: z.number().min(1).max(60).step(1).default(2).description('任务中断：重复间隔（秒）').volatile(),
+  interruptedRate: z.number().min(1).max(10).step(1).default(3).description('任务中断：组内次数（次/秒）').volatile(),
+  interruptedExtraGroups: z.number().min(0).max(20).step(1).default(2).description('任务中断：额外组数（组）').volatile(),
 })
 
 export function apply(ctx, initialConfig) {
