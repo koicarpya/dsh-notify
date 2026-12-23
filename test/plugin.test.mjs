@@ -21,7 +21,7 @@ test('README embeds the packaged settings screenshot', () => {
 test('plugin metadata restores a concise localized introduction', () => {
   const manifest = JSON.parse(read('package.json'))
   assert.equal(manifest.name, '@koicarpya/dsh-notify')
-  assert.equal(manifest.version, '0.4.0')
+  assert.equal(manifest.version, '0.5.0')
   assert.equal(manifest.publishConfig?.access, 'public')
   assert.equal(manifest.description, 'A notification plugin for DeepSeek Harness Desktop on Windows.')
   assert.ok(manifest.files.includes('docs'))
