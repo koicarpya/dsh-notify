@@ -231,13 +231,22 @@ window.__ModuleLoader__.load({
     // Every state uses the same repeat rule: play its one-shot cue at a
     // per-second rate inside one-second groups, then repeat the groups.
     // ---------------------------------------------------------------------
-    // The original oscillator peaks were about -19 to -14 dBFS. Apply the
-    // calibrated master gain once, then guard overlapping cues with a shared
-    // limiter so the louder output stays clean instead of clipping.
-    const OUTPUT_GAIN = 4.5
-    const LIMITER_SETTINGS = Object.freeze({
-      threshold: -1.5, knee: 0, ratio: 20, attack: 0.003, release: 0.15,
-    })
+    // The calibrated master gain is now 9 (+6 dB over the previous 4.5).
+    // A memoryless soft limiter catches the resulting peaks and overlapping
+    // cues without the compressor's transient overshoot or level pumping.
+    const OUTPUT_GAIN = 9
+    const OUTPUT_CEILING = 0.95
+    const LIMITER_CURVE_POINTS = 4097
+    const VOLUME_RANGE_DB = 25
+
+    // Map the 0-100 control to a 25 dB range below the maximum. Zero remains
+    // true silence; every 5% step above it changes the requested gain by 1.25 dB.
+    function volumeGain(volume) {
+      const percent = Math.max(0, Math.min(100, Number(volume) || 0))
+      if (!(percent > 0)) return 0
+      const relativeDb = -VOLUME_RANGE_DB * (100 - percent) / 100
+      return 10 ** (relativeDb / 20)
+    }
     let audioCtx = null
     let audioOutput = null
     let currentJob = null
@@ -251,8 +260,15 @@ window.__ModuleLoader__.load({
     function createAudioOutput(ctx) {
       const input = ctx.createGain()
       input.gain.value = OUTPUT_GAIN
-      const limiter = ctx.createDynamicsCompressor()
-      for (const [key, value] of Object.entries(LIMITER_SETTINGS)) limiter[key].value = value
+      const limiter = ctx.createWaveShaper()
+      const curve = new Float32Array(LIMITER_CURVE_POINTS)
+      const normalization = Math.tanh(1)
+      for (let index = 0; index < curve.length; index += 1) {
+        const x = (index / (curve.length - 1)) * 2 - 1
+        curve[index] = OUTPUT_CEILING * Math.tanh(x) / normalization
+      }
+      limiter.curve = curve
+      limiter.oversample = 'none'
       input.connect(limiter)
       limiter.connect(ctx.destination)
       return { input, limiter }
@@ -313,7 +329,7 @@ window.__ModuleLoader__.load({
     }
 
     function addPattern(ctx, nodes, kind, volume, start, timings, destination) {
-      const v = Math.max(0, Math.min(100, Number(volume) || 0)) / 100
+      const v = volumeGain(volume)
       if (!(v > 0)) return
       const row = RHYTHM_ROWS.find((entry) => entry.kind === kind)
       if (!row) return

@@ -8,7 +8,7 @@ function loadClient(language = 'zh-CN') {
   const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
     .replace(
       'return { inject: [\'slots\', \'configForms\'], apply }',
-      'return { inject: [\'slots\', \'configForms\'], apply, __test: { readTimings, rhythmSummary, timingErrors, addPattern, RHYTHM_ROWS, BUNDLE_NAME, ENTRY_ID, OUTPUT_GAIN, LIMITER_SETTINGS, createAudioOutput } }',
+      'return { inject: [\'slots\', \'configForms\'], apply, __test: { readTimings, rhythmSummary, timingErrors, addPattern, RHYTHM_ROWS, BUNDLE_NAME, ENTRY_ID, OUTPUT_GAIN, OUTPUT_CEILING, LIMITER_CURVE_POINTS, VOLUME_RANGE_DB, volumeGain, createAudioOutput } }',
     )
   let definition
   const sandbox = {
@@ -56,13 +56,10 @@ function createAudioRig(client) {
       gains.push(node)
       return node
     },
-    createDynamicsCompressor() {
+    createWaveShaper() {
       return {
-        threshold: { value: 10 },
-        knee: { value: 10 },
-        ratio: { value: 1 },
-        attack: { value: 1 },
-        release: { value: 1 },
+        curve: null,
+        oversample: 'none',
         connect(target) { this.connectedTo = target },
       }
     },
@@ -79,20 +76,40 @@ function createAudioRig(client) {
   return { ctx, output, gains, peaks }
 }
 
-test('audio output calibrates the master gain and guards it with a shared limiter', () => {
+test('audio output doubles the calibrated master gain and caps it with a shared soft limiter', () => {
   const client = loadClient()
   const { ctx, output, gains } = createAudioRig(client)
-  assert.equal(client.OUTPUT_GAIN, 4.5)
+  assert.equal(client.OUTPUT_GAIN, 9)
   assert.equal(output.input, gains[0])
   assert.equal(output.input.gain.value, client.OUTPUT_GAIN)
   assert.equal(output.input.connectedTo, output.limiter)
   assert.equal(output.limiter.connectedTo, ctx.destination)
-  for (const [key, value] of Object.entries(client.LIMITER_SETTINGS)) {
-    assert.equal(output.limiter[key].value, value)
+  assert.equal(output.limiter.curve.length, client.LIMITER_CURVE_POINTS)
+  assert.equal(output.limiter.oversample, 'none')
+  const ceiling = Math.max(...output.limiter.curve)
+  assert.ok(ceiling <= client.OUTPUT_CEILING && ceiling > client.OUTPUT_CEILING - 0.001)
+  assert.equal(output.limiter.curve[(output.limiter.curve.length - 1) / 2], 0)
+  assert.equal(output.limiter.curve[0], -output.limiter.curve[output.limiter.curve.length - 1])
+})
+
+test('volume control spans 25 dB in equal 1.25 dB steps and zero is silent', () => {
+  const client = loadClient()
+  assert.equal(client.VOLUME_RANGE_DB, 25)
+  assert.equal(client.volumeGain(0), 0)
+  assert.equal(client.volumeGain(100), 1)
+  let previous = 0
+  for (let volume = 5; volume <= 100; volume += 5) {
+    const gain = client.volumeGain(volume)
+    const relativeDb = 20 * Math.log10(gain)
+    const expectedDb = -25 * (100 - volume) / 100
+    assert.ok(Math.abs(relativeDb - expectedDb) < 1e-10)
+    assert.ok(gain > previous)
+    if (volume > 5) {
+      const stepDb = 20 * Math.log10(gain / previous)
+      assert.ok(Math.abs(stepDb - 1.25) < 1e-10)
+    }
+    previous = gain
   }
-  assert.ok(client.LIMITER_SETTINGS.threshold < 0)
-  assert.ok(client.LIMITER_SETTINGS.ratio >= 12)
-  assert.ok(client.LIMITER_SETTINGS.attack < 0.01)
 })
 
 test('all three cues use the calibrated output bus and volume zero stays silent', () => {
