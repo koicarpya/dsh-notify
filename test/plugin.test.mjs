@@ -7,14 +7,19 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (file) => readFileSync(resolve(root, file), 'utf8')
 
-test('plugin metadata omits descriptions instead of using empty strings', () => {
+test('plugin metadata restores a concise localized introduction', () => {
   const manifest = JSON.parse(read('package.json'))
-  assert.equal(manifest.description, undefined)
+  assert.equal(manifest.description, 'A notification plugin for DeepSeek Harness Desktop on Windows.')
   assert.ok(manifest.files.includes('docs'))
+  assert.ok(manifest.files.includes('lib/summary.js'))
+  const descriptions = {
+    zh: '应用于 Windows 系统 DeepSeek Harness 桌面端的通知插件。',
+    en: 'A notification plugin for DeepSeek Harness Desktop on Windows.',
+  }
   for (const locale of ['zh', 'en']) {
     const meta = JSON.parse(read(`locale/${locale}.json`)).meta
     assert.equal(meta.title, 'DSH Notify')
-    assert.equal(meta.description, undefined)
+    assert.equal(meta.description, descriptions[locale])
     assert.ok(existsSync(resolve(root, meta.detail)))
   }
 })

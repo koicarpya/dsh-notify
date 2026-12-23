@@ -8,7 +8,7 @@ function loadClient(language = 'zh-CN') {
   const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
     .replace(
       'return { inject: [\'slots\'], apply }',
-      'return { inject: [\'slots\'], apply, __test: { readTimings, rhythmSummary, addPattern, RHYTHM_ROWS } }',
+      'return { inject: [\'slots\'], apply, __test: { readTimings, rhythmSummary, timingErrors, addPattern, RHYTHM_ROWS } }',
     )
   let definition
   const sandbox = {
@@ -40,11 +40,23 @@ function capture(kind, timings) {
 }
 
 test('default rhythm uses the three confirmed parameter sets', () => {
-  assert.deepEqual(normalizeConfig({}).timings, {
+  const defaults = normalizeConfig({})
+  assert.equal(defaults.enabled, undefined)
+  assert.deepEqual(defaults.timings, {
     waitInterval: 3, waitRate: 1, waitExtraGroups: 2,
     doneInterval: 3, doneRate: 1, doneExtraGroups: 0,
     interruptedInterval: 2, interruptedRate: 3, interruptedExtraGroups: 2,
   })
+})
+
+test('invalid drafts are marked without silently treating them as saved values', () => {
+  const client = loadClient()
+  const valid = Object.fromEntries(Object.entries(client.readTimings({})).map(([key, value]) => [key, String(value)]))
+  assert.deepEqual({ ...client.timingErrors(valid, client.readTimings(valid)) }, {})
+  const invalid = { ...valid, waitInterval: '', waitRate: '99', doneExtraGroups: '0' }
+  assert.deepEqual({ ...client.timingErrors(invalid, client.readTimings(invalid)) }, { waitInterval: true, waitRate: true })
+  const single = { ...valid, doneInterval: '0', doneExtraGroups: '0' }
+  assert.deepEqual({ ...client.timingErrors(single, client.readTimings(single)) }, {})
 })
 
 test('host timing values are clamped and legacy counters migrate', () => {
