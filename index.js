@@ -49,8 +49,11 @@ export function apply(ctx, initialConfig) {
   const refresh = () => {
     try {
       const rows = settings?.describe?.()
-      const row = Array.isArray(rows) ? rows.find((entry) => entry?.ns === ENTRY_ID) : undefined
-      if (row?.value) rawConfig = row.value
+      if (Array.isArray(rows)) {
+        const row = rows.find((entry) => entry?.ns === ENTRY_ID)
+          || rows.find((entry) => typeof entry?.ns === 'string' && entry.ns.endsWith(':' + ENTRY_ID))
+        if (row?.value) rawConfig = row.value
+      }
     } catch {
       // Keep the last known values.
     }
@@ -65,7 +68,7 @@ export function apply(ctx, initialConfig) {
   }
 
   ctx.on('settings/document-updated', (ns) => {
-    if (ns === ENTRY_ID) refresh()
+    if (typeof ns === 'string' && (ns === ENTRY_ID || ns.endsWith(':' + ENTRY_ID))) refresh()
   })
 
   let child
@@ -210,4 +213,13 @@ export function apply(ctx, initialConfig) {
   })
 
   debug('applied; entry config=' + JSON.stringify(normalizeConfig(rawConfig)))
+  try {
+    const rows = settings?.describe?.()
+    if (Array.isArray(rows)) {
+      const ours = rows.filter((row) => typeof row?.ns === 'string' && row.ns.endsWith(ENTRY_ID)).map((row) => row.ns)
+      debug('settings namespaces matched: ' + (ours.join(', ') || '(none)'))
+    }
+  } catch (error) {
+    debug('settings namespace probe failed: ' + String(error))
+  }
 }
