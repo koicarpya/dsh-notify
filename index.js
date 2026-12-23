@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import z from '@deepseek-ai/schemastery'
 import { createNotificationEngine } from './lib/engine.js'
+import { createNotificationSummarizer, summaryFallback } from './lib/summary.js'
 
 const ENTRY_ID = 'dsh-notify'
 const EVENT_ROUTE = '/__dsh-notify/events'
@@ -44,7 +45,6 @@ export function normalizeConfig(raw) {
     return Number.isFinite(seconds) && Number.isFinite(gap) ? seconds + gap : 2
   })()
   return {
-    enabled: readValue(input.enabled) !== false,
     volume: Number.isFinite(volume) ? Math.min(100, Math.max(0, volume)) : 80,
     popup: readValue(input.popup) !== false,
     timings: {
@@ -73,7 +73,6 @@ function textField(value) {
 }
 
 export const Config = z.object({
-  enabled: z.boolean().default(true).description('启用提醒（三种提示音与 Windows 系统通知）').volatile(),
   volume: z.number().min(0).max(100).step(5).default(80).description('提示音音量，0 为静音').volatile(),
   popup: z.boolean().default(true).description('当 DSH 不在前台时发送 Windows 系统通知').volatile(),
   waitInterval: z.number().min(1).max(60).step(1).default(3).description('等待处理：重复间隔（秒）').volatile(),
@@ -149,25 +148,101 @@ export function apply(ctx, initialConfig) {
     flushWaiters()
   }
 
+  const summarizer = createNotificationSummarizer(ctx, { debug })
+  const sessionRefs = new Map()
+  const pendingSummaries = new Map()
+
+  const rememberSession = (session) => {
+    if (!session || typeof session.id !== 'string') return
+    sessionRefs.delete(session.id)
+    sessionRefs.set(session.id, session)
+    if (sessionRefs.size > 64) sessionRefs.delete(sessionRefs.keys().next().value)
+  }
+
+  const cancelPendingSummary = (id) => {
+    const task = pendingSummaries.get(id)
+    if (!task) return
+    pendingSummaries.delete(id)
+    task.controller.abort()
+  }
+
+  const sessionTitleOf = (session) => {
+    if (!session) return ''
+    try {
+      const title = ctx.get('sessionTitle')?.get?.(session)?.title
+      return typeof title === 'string' ? title : ''
+    } catch {
+      return ''
+    }
+  }
+
+  const routeOf = (session) => {
+    if (!session) return undefined
+    try {
+      const config = session.requestHeader?.()?.config
+      if (typeof config?.provider === 'string' && typeof config?.model === 'string') return config
+    } catch {}
+    try {
+      const context = session.requestContext?.()
+      if (typeof context?.provider === 'string' && typeof context?.model === 'string') return context
+    } catch {}
+    return undefined
+  }
+
   const notifyEngine = (record) => {
     if (!record) return
     if (record.type === 'notify') {
       const config = normalizeConfig(rawConfig)
-      if (!config.enabled) return
-      const summary = textField(record.summary).replace(/[\t\r\n]+/g, ' ').slice(0, 140)
       broadcast({
         type: 'notify',
         id: record.id,
         sessionId: record.sessionId,
         kind: record.kind,
-        summary,
         volume: Math.round(config.volume),
         popup: config.popup,
         timings: config.timings,
         at: Date.now(),
       })
       debug(`notify ${record.kind} ${record.id} waiters=${waiters.size}`)
+      if (!config.popup) return
+
+      const session = sessionRefs.get(record.sessionId)
+      const controller = new AbortController()
+      const task = { controller }
+      pendingSummaries.set(record.id, task)
+      void summarizer.summarize(record, {
+        title: sessionTitleOf(session),
+        route: routeOf(session),
+        signal: controller.signal,
+      }).then((result) => {
+        if (pendingSummaries.get(record.id) !== task) return
+        pendingSummaries.delete(record.id)
+        broadcast({
+          type: 'notifyReady',
+          id: record.id,
+          sessionId: record.sessionId,
+          kind: record.kind,
+          summary: textField(result.summary),
+          popup: true,
+          at: Date.now(),
+        })
+        debug(`notifyReady ${record.kind} ${record.id} fallback=${result.fallback}`)
+      }).catch((error) => {
+        if (pendingSummaries.get(record.id) !== task) return
+        pendingSummaries.delete(record.id)
+        broadcast({
+          type: 'notifyReady',
+          id: record.id,
+          sessionId: record.sessionId,
+          kind: record.kind,
+          summary: summaryFallback(record.kind),
+          popup: true,
+          at: Date.now(),
+        })
+        debug(`notifyReady fallback after unexpected error: ${String(error)}`)
+      })
     } else if (record.type === 'resolveWaiting') {
+      cancelPendingSummary(record.id)
       broadcast({ type: 'resolveWaiting', id: record.id, sessionId: record.sessionId, at: Date.now() })
       debug(`resolveWaiting ${record.id} waiters=${waiters.size}`)
     }
@@ -177,6 +252,9 @@ export function apply(ctx, initialConfig) {
 
   ctx.effect(() => () => {
     engine.dispose()
+    for (const task of pendingSummaries.values()) task.controller.abort()
+    pendingSummaries.clear()
+    sessionRefs.clear()
     for (const waiter of [...waiters]) {
       waiters.delete(waiter)
       clearTimeout(waiter.timer)
@@ -251,7 +329,10 @@ export function apply(ctx, initialConfig) {
     return typeof name === 'string' ? name : ''
   }
 
-  ctx.on('session/event', (session, event) => engine.sessionEvent(session, event))
+  ctx.on('session/event', (session, event) => {
+    rememberSession(session)
+    engine.sessionEvent(session, event)
+  })
   ctx.on('agent/status', (payload) => engine.agentStatus(payload))
   ctx.on('agent/error', (payload) => engine.agentError(payload))
 
