@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "DSH Notify",
-    "description": "Three-state notifications for DeepSeek Harness on Windows. Waiting for input rings every 3 seconds up to 3 times, completion rings once, and an interruption plays three beats per second in three groups. Cues play in front or in the background; a topmost reminder card appears only when a state triggers while DSH is not in front, and closes when DSH returns or you dismiss it. Open this plugin's configuration for volume and previews."
+    "description": "Three-state reminders for DeepSeek Harness Desktop on Windows: waiting for input, task completed, and task interrupted. Each state has a distinct sound pattern and a DSH-rendered reminder card. Adjust volume and previews on this plugin's page."
   }
 }

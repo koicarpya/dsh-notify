@@ -1,7 +1,7 @@
 {
   "name": "dsh-notify",
-  "version": "0.1.0",
-  "description": "Three-state desktop notifications for DeepSeek Harness on Windows: three distinct rhythms and a persistent popup only when the app is not in front.",
+  "version": "0.2.0",
+  "description": "Three-state reminders for DeepSeek Harness Desktop: distinct sounds and DSH-rendered reminder cards.",
   "license": "MIT",
   "author": "koicarpya",
   "type": "module",
@@ -18,13 +18,9 @@
     "index.js",
     "lib/engine.js",
     "client.js",
-    "helper/dsh-notify-helper.exe",
-    "helper/DshNotifyHelper.cs",
-    "helper/build.ps1",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "docs",
     "README.md",
     "LICENSE"
   ],
@@ -47,7 +43,8 @@
       "patch": "./cordis.patch.yml"
     },
     "client": {
-      "platform": "web"
+      "platform": "web",
+      "immediately": true
     }
   }
 }

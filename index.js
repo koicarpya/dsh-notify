@@ -1,14 +1,11 @@
-import { spawn } from 'node:child_process'
-import { appendFileSync, existsSync } from 'node:fs'
+import { appendFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import z from '@deepseek-ai/schemastery'
 import { createNotificationEngine } from './lib/engine.js'
 
-const HERE = dirname(fileURLToPath(import.meta.url))
 const ENTRY_ID = 'dsh-notify'
-const HELPER_FILE = join(HERE, 'helper', 'dsh-notify-helper.exe')
+const EVENT_ROUTE = '/__dsh-notify/events'
 const LOG_FILE = join(tmpdir(), 'dsh-notify-host.log')
 
 function debug(message) {
@@ -71,18 +68,37 @@ export function apply(ctx, initialConfig) {
     if (typeof ns === 'string' && (ns === ENTRY_ID || ns.endsWith(':' + ENTRY_ID))) refresh()
   })
 
-  let child
-  let restartTimer = null
-  let disposed = false
+  // DSH Desktop loads the page from dsh-app://app and its fetch bridge reaches
+  // these named host routes. A long-poll JSON request is used instead of
+  // EventSource so notifications still arrive while the page is in the background.
+  const history = []
+  const waiters = new Set()
+  let sequence = 0
 
-  const sendLine = (line) => {
+  const response = (res, body) => {
     try {
-      if (child && !child.killed && child.stdin && !child.stdin.destroyed) {
-        child.stdin.write(line + '\n')
-      }
-    } catch (error) {
-      debug('helper write failed: ' + String(error))
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+      res.end(JSON.stringify(body))
+    } catch {
+      // Client disconnected.
     }
+  }
+
+  const flushWaiters = () => {
+    for (const waiter of [...waiters]) {
+      const entries = history.filter((entry) => entry.seq > waiter.after)
+      if (!entries.length) continue
+      waiters.delete(waiter)
+      clearTimeout(waiter.timer)
+      response(waiter.res, { events: entries, cursor: sequence })
+    }
+  }
+
+  const broadcast = (record) => {
+    const entry = { seq: ++sequence, ...record }
+    history.push(entry)
+    if (history.length > 80) history.shift()
+    flushWaiters()
   }
 
   const notifyEngine = (record) => {
@@ -91,68 +107,80 @@ export function apply(ctx, initialConfig) {
       const config = normalizeConfig(rawConfig)
       if (!config.enabled) return
       const summary = textField(record.summary).replace(/[\t\r\n]+/g, ' ').slice(0, 140)
-      const encoded = Buffer.from(summary, 'utf8').toString('base64')
-      sendLine(`notify\t${record.id}\t${record.kind}\t${encoded}\t${record.sessionId}\t${Math.round(config.volume)}`)
-      debug(`notify ${record.kind} ${record.id} volume=${Math.round(config.volume)}`)
+      broadcast({
+        type: 'notify',
+        id: record.id,
+        sessionId: record.sessionId,
+        kind: record.kind,
+        summary,
+        volume: Math.round(config.volume),
+        at: Date.now(),
+      })
+      debug(`notify ${record.kind} ${record.id} waiters=${waiters.size}`)
     } else if (record.type === 'resolveWaiting') {
-      sendLine(`resolve\t${record.id}`)
-      debug(`resolveWaiting ${record.id}`)
+      broadcast({ type: 'resolveWaiting', id: record.id, sessionId: record.sessionId, at: Date.now() })
+      debug(`resolveWaiting ${record.id} waiters=${waiters.size}`)
     }
   }
 
   const engine = createNotificationEngine({ emit: notifyEngine })
 
-  const startHelper = () => {
-    if (disposed || child) return
-    if (!existsSync(HELPER_FILE)) {
-      debug('helper missing: ' + HELPER_FILE)
-      return
+  ctx.effect(() => () => {
+    engine.dispose()
+    for (const waiter of [...waiters]) {
+      waiters.delete(waiter)
+      clearTimeout(waiter.timer)
+      try {
+        response(waiter.res, { events: [], cursor: sequence })
+      } catch {}
     }
-    try {
-      child = spawn(HELPER_FILE, ['--dsh-exe', process.execPath], {
-        stdio: ['pipe', 'ignore', 'pipe'],
-        windowsHide: true,
-      })
-      debug('helper started pid=' + child.pid + ' dshExe=' + process.execPath)
-      child.stderr?.on('data', (chunk) => {
-        const text = String(chunk).trim()
-        if (text) debug('helper stderr: ' + text.slice(0, 500))
-      })
-      child.on('error', (error) => {
-        debug('helper error: ' + String(error))
-      })
-      child.on('exit', (code) => {
-        debug('helper exit code=' + code)
-        child = undefined
-        if (!disposed) {
-          restartTimer = setTimeout(() => {
-            restartTimer = null
-            startHelper()
-          }, 1500)
-          if (typeof restartTimer.unref === 'function') restartTimer.unref()
-        }
-      })
-    } catch (error) {
-      debug('helper spawn failed: ' + String(error))
-      child = undefined
-    }
-  }
+  })
 
-  ctx.effect(() => {
-    startHelper()
-    return () => {
-      disposed = true
-      if (restartTimer !== null) clearTimeout(restartTimer)
-      engine.dispose()
-      const current = child
-      child = undefined
-      if (current) {
-        try { current.stdin.end('quit\n') } catch {}
-        setTimeout(() => {
-          try { if (!current.killed) current.kill() } catch {}
-        }, 500).unref?.()
-      }
-    }
+  ctx.inject(['webServer'], (webCtx) => {
+    webCtx.effect(() => webCtx.webServer.register({
+      kind: 'exact',
+      path: EVENT_ROUTE,
+      handler(req, res) {
+        if (req.method !== 'GET') {
+          res.writeHead(405, { Allow: 'GET' })
+          res.end()
+          return
+        }
+        let after = Number.NaN
+        try {
+          const url = new URL(req.url, 'http://dsh-notify.local')
+          const raw = url.searchParams.get('after')
+          if (raw !== null) after = Number.parseInt(raw, 10)
+        } catch {}
+
+        if (!Number.isFinite(after)) {
+          debug('poll baseline cursor=' + sequence)
+          response(res, { events: [], cursor: sequence })
+          return
+        }
+        // A restarted host starts its sequence over; reset the late client.
+        if (after > sequence) {
+          response(res, { events: [], cursor: sequence })
+          return
+        }
+        const events = history.filter((entry) => entry.seq > after)
+        if (events.length) {
+          response(res, { events, cursor: sequence })
+          return
+        }
+
+        const waiter = { res, after, timer: null }
+        waiter.timer = setTimeout(() => {
+          if (!waiters.delete(waiter)) return
+          response(res, { events: history.filter((entry) => entry.seq > after), cursor: sequence })
+        }, 20000)
+        waiter.timer.unref?.()
+        waiters.add(waiter)
+        res.on('close', () => {
+          if (waiters.delete(waiter)) clearTimeout(waiter.timer)
+        })
+      },
+    }))
   })
 
   const sessionIdOfTool = (exec) => {
@@ -181,10 +209,7 @@ export function apply(ctx, initialConfig) {
     const decision = await next()
     try {
       const kind = typeof decision === 'string' ? decision : decision?.kind
-      if (kind === 'ask') {
-        const sessionId = sessionIdOfTool(exec)
-        engine.approvalRequested(sessionId, toolNameOf(exec))
-      }
+      if (kind === 'ask') engine.approvalRequested(sessionIdOfTool(exec), toolNameOf(exec))
     } catch (error) {
       debug('pre-execute observe failed: ' + String(error))
     }
@@ -195,9 +220,8 @@ export function apply(ctx, initialConfig) {
   // execution means the user has answered its approval request.
   ctx.on('tools/execute', async (exec, next) => {
     try {
-      const sessionId = sessionIdOfTool(exec)
       const name = toolNameOf(exec)
-      if (name !== 'ask_user_question') engine.toolActivity(sessionId, name)
+      if (name !== 'ask_user_question') engine.toolActivity(sessionIdOfTool(exec), name)
     } catch (error) {
       debug('tools/execute observe failed: ' + String(error))
     }
