@@ -1,0 +1,5 @@
+# dsh-notify: three-state sound + native reminder popup for DSH Desktop.
+- insert:
+    - id: dsh-notify
+      name: dsh-notify
+      config: {}
