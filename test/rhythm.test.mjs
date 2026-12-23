@@ -1,0 +1,98 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import vm from 'node:vm'
+import { normalizeConfig } from '../index.js'
+
+function loadClient(language = 'zh-CN') {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+    .replace(
+      'return { inject: [\'slots\'], apply }',
+      'return { inject: [\'slots\'], apply, __test: { readTimings, rhythmSummary, addPattern, RHYTHM_ROWS } }',
+    )
+  let definition
+  const sandbox = {
+    navigator: { language },
+    window: { __ModuleLoader__: { load(value) { definition = value } } },
+  }
+  vm.runInNewContext(source, sandbox, { filename: 'client.js' })
+  return definition.factory(() => ({ createElement() {} })).__test
+}
+
+function capture(kind, timings) {
+  const starts = []
+  const nodes = []
+  const ctx = {
+    createOscillator() {
+      return {
+        frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        connect() {},
+        start(when) { starts.push(when) },
+        stop() {},
+      }
+    },
+    createGain() {
+      return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }
+    },
+  }
+  loadClient().addPattern(ctx, nodes, kind, 100, 10, timings)
+  return { nodes, starts }
+}
+
+test('default rhythm uses the three confirmed parameter sets', () => {
+  assert.deepEqual(normalizeConfig({}).timings, {
+    waitInterval: 3, waitRate: 1, waitExtraGroups: 2,
+    doneInterval: 3, doneRate: 1, doneExtraGroups: 0,
+    interruptedInterval: 2, interruptedRate: 3, interruptedExtraGroups: 2,
+  })
+})
+
+test('host timing values are clamped and legacy counters migrate', () => {
+  assert.deepEqual(normalizeConfig({
+    waitRate: 99, waitExtraGroups: 99,
+    doneInterval: 0, interruptedRate: 0, interruptedExtraGroups: -3,
+  }).timings, {
+    waitInterval: 3, waitRate: 10, waitExtraGroups: 20,
+    doneInterval: 1, doneRate: 1, doneExtraGroups: 0,
+    interruptedInterval: 2, interruptedRate: 1, interruptedExtraGroups: 0,
+  })
+  assert.deepEqual(normalizeConfig({
+    waitCount: 3, doneCount: 1,
+    burstBeats: 3, burstSeconds: 1, burstGap: 5, burstGroups: 3,
+  }).timings, {
+    waitInterval: 3, waitRate: 1, waitExtraGroups: 2,
+    doneInterval: 3, doneRate: 1, doneExtraGroups: 0,
+    interruptedInterval: 6, interruptedRate: 3, interruptedExtraGroups: 2,
+  })
+})
+
+test('dynamic summaries follow the approved wording and update with inputs', () => {
+  const client = loadClient()
+  const defaults = client.readTimings({})
+  const [waiting, completed, interrupted] = client.RHYTHM_ROWS
+  assert.equal(client.rhythmSummary(waiting, defaults), '第 0、3、6 秒开始一组 · 每组响 1 次 · 共 3 组')
+  assert.equal(client.rhythmSummary(completed, defaults), '第 0 秒开始一组 · 每组响 1 次 · 共 1 组')
+  assert.equal(client.rhythmSummary(interrupted, defaults), '第 0、2、4 秒开始一组 · 每组响 3 次 · 共 3 组')
+
+  const edited = client.readTimings({ waitInterval: 2, waitRate: 2, waitExtraGroups: 3 })
+  assert.equal(client.rhythmSummary(waiting, edited), '第 0、2、4、6 秒开始一组 · 每组响 2 次 · 共 4 组')
+  const single = client.readTimings({ waitExtraGroups: 0 })
+  assert.equal(client.rhythmSummary(waiting, single), '第 0 秒开始一组 · 每组响 1 次 · 共 1 组')
+})
+
+test('one shared scheduler repeats full one-shot cues at the configured rate', () => {
+  const waiting = capture('waiting', { waitInterval: 2, waitRate: 2, waitExtraGroups: 1 })
+  assert.equal(waiting.nodes.length, 8)
+  assert.deepEqual(waiting.starts, [10, 10.17, 10.5, 10.67, 12, 12.17, 12.5, 12.67])
+
+  const completed = capture('completed', {})
+  assert.equal(completed.nodes.length, 4)
+  assert.deepEqual(completed.starts, [10, 10.12, 10.24, 10.36])
+
+  const interrupted = capture('interrupted', {})
+  assert.equal(interrupted.nodes.length, 9)
+  assert.deepEqual(
+    interrupted.starts,
+    [0, 2, 4].flatMap((group) => [0, 1 / 3, 2 / 3].map((beat) => 10 + group + beat)),
+  )
+})

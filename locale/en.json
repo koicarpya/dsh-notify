@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "DSH Notify",
-    "description": "A notification plugin for DeepSeek Harness Desktop on Windows. It provides distinct sounds for Waiting, Task completed, and Task interrupted, and delivers popups as Windows system notifications. The reminder rhythm for each state can be customized in the plugin settings. After installing, open DSH Notify → Configure and use Test effects to try it."
+    "detail": "docs/DETAIL.md"
   }
 }

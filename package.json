@@ -1,7 +1,6 @@
 {
   "name": "dsh-notify",
   "version": "0.3.0",
-  "description": "Notification plugin for DeepSeek Harness Desktop on Windows: three state sounds and Windows system notifications.",
   "license": "MIT",
   "author": "koicarpya",
   "type": "module",
@@ -22,7 +21,8 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "docs"
   ],
   "keywords": [
     "deepseek-harness",

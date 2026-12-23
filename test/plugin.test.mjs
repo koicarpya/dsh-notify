@@ -1,0 +1,41 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const read = (file) => readFileSync(resolve(root, file), 'utf8')
+
+test('plugin metadata omits descriptions instead of using empty strings', () => {
+  const manifest = JSON.parse(read('package.json'))
+  assert.equal(manifest.description, undefined)
+  assert.ok(manifest.files.includes('docs'))
+  for (const locale of ['zh', 'en']) {
+    const meta = JSON.parse(read(`locale/${locale}.json`)).meta
+    assert.equal(meta.title, 'DSH Notify')
+    assert.equal(meta.description, undefined)
+    assert.ok(existsSync(resolve(root, meta.detail)))
+  }
+})
+
+test('detail documents contain one image line pointing to a packaged text-free SVG', () => {
+  for (const locale of ['zh', 'en']) {
+    const meta = JSON.parse(read(`locale/${locale}.json`)).meta
+    const lines = read(meta.detail).trim().split(/\r?\n/)
+    assert.equal(lines.length, 1)
+    const match = lines[0].match(/^!\[[^\]]+\]\(([^)]+)\)$/)
+    assert.ok(match)
+    const imagePath = resolve(root, dirname(meta.detail), match[1])
+    assert.ok(existsSync(imagePath))
+    const svg = readFileSync(imagePath, 'utf8')
+    assert.match(svg, /^<svg [^>]*width="640" height="300" viewBox="0 0 640 300"/)
+    assert.doesNotMatch(svg, /<(?:text|script|style|foreignObject)\b|\son\w+=/i)
+  }
+})
+
+test('README uses the confirmed user-oriented interruption wording', () => {
+  const readme = read('README.md')
+  assert.match(readme, /任务中断报错、达到输出上限、被阻止，或被外部取消等非正常结束时触发。/)
+  assert.doesNotMatch(readme, /你|任务最终/)
+})
