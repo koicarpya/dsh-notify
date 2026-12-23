@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "DSH Notify",
+    "description": "A notification plugin for DeepSeek Harness Desktop on Windows.",
     "detail": "docs/DETAIL.md"
   }
 }

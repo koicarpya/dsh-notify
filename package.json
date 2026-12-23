@@ -1,6 +1,7 @@
 {
   "name": "dsh-notify",
   "version": "0.3.0",
+  "description": "A notification plugin for DeepSeek Harness Desktop on Windows.",
   "license": "MIT",
   "author": "koicarpya",
   "type": "module",
@@ -16,6 +17,7 @@
   "files": [
     "index.js",
     "lib/engine.js",
+    "lib/summary.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",

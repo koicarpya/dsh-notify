@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "DSH Notify",
+    "description": "应用于 Windows 系统 DeepSeek Harness 桌面端的通知插件。",
     "detail": "docs/DETAIL.zh.md"
   }
 }
