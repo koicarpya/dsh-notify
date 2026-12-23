@@ -95,7 +95,7 @@ test('resolved waiting drops the pending summarizer result', async () => {
   })
   fire('session/event', {
     type: 'tool/call',
-    data: { name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ header: '临时等待' }] }),
+    data: { name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ header: '临时等待' }] }) },
   })
   fire('session/event', { type: 'tool/result', data: { callId: 'c1' } })
   await new Promise((resolve) => setTimeout(resolve, 50))
