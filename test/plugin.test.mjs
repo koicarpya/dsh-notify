@@ -9,8 +9,9 @@ const read = (file) => readFileSync(resolve(root, file), 'utf8')
 
 test('plugin metadata restores a concise localized introduction', () => {
   const manifest = JSON.parse(read('package.json'))
-  assert.equal(manifest.name, 'dsh-notify-win32')
+  assert.equal(manifest.name, '@koicarpya/dsh-notify')
   assert.equal(manifest.version, '0.4.0')
+  assert.equal(manifest.publishConfig?.access, 'public')
   assert.equal(manifest.description, 'A notification plugin for DeepSeek Harness Desktop on Windows.')
   assert.ok(manifest.files.includes('docs'))
   assert.ok(manifest.files.includes('lib/summary.js'))
@@ -29,7 +30,7 @@ test('plugin metadata restores a concise localized introduction', () => {
 test('configuration renders on the bundle page through the official config form service', () => {
   const manifest = JSON.parse(read('package.json'))
   const client = read('client.js')
-  assert.match(client, /id: 'dsh-notify-win32'/)
+  assert.match(client, /id: '@koicarpya\/dsh-notify'/)
   assert.ok(client.includes(`const BUNDLE_NAME = '${manifest.name}'`))
   assert.match(client, /name: 'plugins\.bundle\.config'/)
   assert.doesNotMatch(client, /name: 'plugins\.row\.config'/)

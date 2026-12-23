@@ -96,7 +96,7 @@ test('dynamic summaries follow the approved wording and update with inputs', () 
 
 test('completion supports several groups through the shared editable rhythm model', () => {
   const client = loadClient()
-  assert.equal(client.BUNDLE_NAME, 'dsh-notify-win32')
+  assert.equal(client.BUNDLE_NAME, '@koicarpya/dsh-notify')
   assert.equal(client.ENTRY_ID, 'dsh-notify')
   const completed = client.readTimings({ doneInterval: 5, doneRate: 2, doneExtraGroups: 2 })
   assert.equal(
