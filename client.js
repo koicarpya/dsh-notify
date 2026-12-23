@@ -12,54 +12,56 @@ window.__ModuleLoader__.load({
       waiting: '等待处理',
       completed: '任务完成',
       interrupted: '任务中断',
-      title: 'DSH Notify',
-      enabled: '启用提醒',
-      enabledHint: '总开关。关闭后不响铃，也不发送 Windows 系统通知。',
-      popup: '显示弹窗',
-      popupHint: '关闭后不再发送 Windows 系统通知；提示音仍然播放。',
+      popup: 'Windows 系统通知',
+      popupHint: '关闭后只保留提示音。',
       volume: '音量',
       timing: '提醒节奏',
       colState: '状态',
       colInterval: '重复间隔（秒）',
       colRate: '组内次数（次/秒）',
       colExtra: '额外组数（组）',
-      previews: '测试效果',
-      testHint: '点击即可试听提示音并发送 Windows 系统通知；测试时即使 DSH 在前台也会显示。',
-      waitHint: '下行“叮—咚”双音',
-      doneHint: '上行琶音',
-      interruptedHint: '低沉急促警示音',
+      colTest: '测试',
       play: '测试',
+      stop: '停止',
       test_waiting: '测试提醒：任务正在等待你处理。',
       test_completed: '测试提醒：任务已经完成。',
       test_interrupted: '测试提醒：任务被中断了。',
-      notes: '测试只预览效果，不会影响正在运行的任务。',
       loading: '正在读取设置…',
+      unavailable: '设置当前不可用，请关闭页面后重试。',
+      readOnly: '当前设置为只读，无法修改。',
+      save: '保存',
+      saving: '保存中…',
+      saved: '已保存',
+      unsaved: '有未保存的更改',
+      saveFailed: '保存失败，请重试。',
+      rangeError: '请输入 {min}–{max} 的整数。',
     } : {
       waiting: 'Waiting for you',
       completed: 'Task completed',
       interrupted: 'Task interrupted',
-      title: 'DSH Notify',
-      enabled: 'Enable reminders',
-      enabledHint: 'Master switch. When off, no sound and no Windows notifications.',
-      popup: 'Show popup',
-      popupHint: 'When off, Windows notifications are not sent; sounds still play.',
+      popup: 'Windows notifications',
+      popupHint: 'Turn off to keep sound only.',
       volume: 'Volume',
       timing: 'Reminder rhythm',
       colState: 'State',
       colInterval: 'Repeat interval (s)',
       colRate: 'Times per second',
       colExtra: 'Extra groups',
-      previews: 'Test effects',
-      testHint: 'Plays the sound and sends a Windows notification; even while DSH is in front.',
-      waitHint: 'Descending ding-dong chime',
-      doneHint: 'Rising arpeggio',
-      interruptedHint: 'Low urgent buzzer',
+      colTest: 'Test',
       play: 'Test',
+      stop: 'Stop',
       test_waiting: 'Test reminder: the task is waiting for you.',
       test_completed: 'Test reminder: the task is complete.',
       test_interrupted: 'Test reminder: the task was interrupted.',
-      notes: 'Tests only preview the effect and never touch a running task.',
       loading: 'Loading settings…',
+      unavailable: 'Settings are unavailable. Close this page and try again.',
+      readOnly: 'These settings are read-only.',
+      save: 'Save',
+      saving: 'Saving…',
+      saved: 'Saved',
+      unsaved: 'Unsaved changes',
+      saveFailed: 'Save failed. Try again.',
+      rangeError: 'Enter a whole number from {min} to {max}.',
     }
 
     const TIMING_SPEC = {
@@ -80,16 +82,99 @@ window.__ModuleLoader__.load({
       { kind: 'completed', intervalKey: 'doneInterval', rateKey: 'doneRate', extraKey: 'doneExtraGroups' },
       { kind: 'interrupted', intervalKey: 'interruptedInterval', rateKey: 'interruptedRate', extraKey: 'interruptedExtraGroups' },
     ]
-    const RHYTHM_GRID = 'minmax(62px, 0.8fr) minmax(82px, 1fr) minmax(100px, 1.2fr) minmax(78px, 0.9fr)'
-    const RHYTHM_HEADING_STYLE = {
-      fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)',
+    const FIELD_COLUMN = {
+      waitInterval: 'colInterval', waitRate: 'colRate', waitExtraGroups: 'colExtra',
+      doneInterval: 'colInterval', doneRate: 'colRate', doneExtraGroups: 'colExtra',
+      interruptedInterval: 'colInterval', interruptedRate: 'colRate', interruptedExtraGroups: 'colExtra',
     }
-    const RHYTHM_INPUT_STYLE = {
-      width: '100%', maxWidth: '104px', minWidth: 0, boxSizing: 'border-box', font: 'inherit', fontSize: '13px',
-      lineHeight: '20px', color: 'var(--dsw-alias-label-primary)', background: 'var(--dsw-alias-bg-layer-1)',
-      border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '8px', padding: '6px 8px',
-      outline: 'none', fontVariantNumeric: 'tabular-nums',
-    }
+    const STYLES = `
+      .dsh-notify-button {
+        appearance: none; display: inline-flex; align-items: center; justify-content: center;
+        height: 32px; padding: 0 12px; box-sizing: border-box; white-space: nowrap; cursor: pointer;
+        font: inherit; font-size: 13px; color: var(--dsw-alias-label-primary);
+        background: var(--dsw-alias-bg-layer-3); border: 0.5px solid var(--dsw-alias-border-l4);
+        border-radius: var(--dsw-radius-md, 8px); transition: background 120ms ease;
+      }
+      .dsh-notify-button:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+      .dsh-notify-button:focus-visible {
+        outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+        outline-offset: 1px;
+      }
+      .dsh-notify-button:disabled { opacity: 0.4; cursor: default; }
+      .dsh-notify-save { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-layer-3); border-color: transparent; }
+      .dsh-notify-save:hover:not(:disabled) { background: var(--dsw-alias-label-primary); opacity: 0.86; }
+      .dsh-notify-input {
+        width: 100%; max-width: 104px; height: 34px; min-width: 0; box-sizing: border-box;
+        padding: 0 10px; font: inherit; font-size: 13px; color: var(--dsw-alias-label-primary);
+        background: var(--dsw-alias-bg-layer-3); border: 0.5px solid var(--dsw-alias-border-l4);
+        border-radius: var(--dsw-radius-md, 8px); font-variant-numeric: tabular-nums;
+        transition: border-color 120ms ease;
+      }
+      .dsh-notify-input:hover:not(:disabled) { border-color: var(--dsw-alias-border-l3); }
+      .dsh-notify-input:focus-visible {
+        outline: none; border-color: var(--dsw-alias-state-business-primary);
+        box-shadow: 0 0 0 1px var(--dsw-alias-state-business-primary);
+      }
+      .dsh-notify-input:disabled { color: var(--dsw-alias-label-tertiary); opacity: 0.6; cursor: default; }
+      .dsh-notify-input[aria-invalid="true"] { border-color: var(--dsw-alias-state-error-primary); }
+      .dsh-notify-range { flex: 1; min-width: 0; max-width: 320px; margin: 0; accent-color: var(--dsw-alias-brand-primary); }
+      .dsh-notify-range:focus-visible {
+        outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+        outline-offset: 3px; border-radius: 4px;
+      }
+      .dsh-notify-range:disabled { opacity: 0.5; cursor: default; }
+      .dsh-notify-switch {
+        box-sizing: border-box; position: relative; flex: 0 0 auto; width: 36px; height: 20px;
+        padding: 2px; border: 0; border-radius: 999px; background: var(--dsw-alias-border-l3); cursor: pointer;
+      }
+      .dsh-notify-switch[aria-checked="true"] { background: var(--dsw-alias-brand-primary); }
+      .dsh-notify-switch:disabled { cursor: default; opacity: 0.5; }
+      .dsh-notify-switch:focus-visible {
+        outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+        outline-offset: 2px;
+      }
+      .dsh-notify-switch-thumb {
+        display: block; width: 16px; height: 16px; border-radius: 50%;
+        background: var(--dsw-alias-label-primary-foreground); transition: transform 120ms ease;
+      }
+      .dsh-notify-switch[aria-checked="false"] .dsh-notify-switch-thumb { background: var(--dsw-alias-switch-thumb); }
+      .dsh-notify-switch[aria-checked="true"] .dsh-notify-switch-thumb { transform: translateX(16px); }
+      .dsh-notify-rhythm { container-type: inline-size; display: flex; flex-direction: column; }
+      .dsh-notify-rhythm-head, .dsh-notify-rhythm-row {
+        display: grid; grid-template-columns: minmax(76px, 0.9fr) repeat(3, minmax(0, 1fr)) 56px;
+        column-gap: 12px; align-items: center;
+      }
+      .dsh-notify-rhythm-head { align-items: end; padding: 8px 0 6px; }
+      .dsh-notify-rhythm-head > span {
+        font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary);
+      }
+      .dsh-notify-rhythm-row {
+        row-gap: 4px; padding: 12px 0 10px; border-top: 0.5px solid var(--dsw-alias-border-l2);
+      }
+      .dsh-notify-rhythm-state {
+        font-size: 13px; font-weight: 500; line-height: 20px; color: var(--dsw-alias-label-primary);
+      }
+      .dsh-notify-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+      .dsh-notify-field-label { display: none; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+      .dsh-notify-rhythm-summary {
+        grid-column: 1 / -1; margin-top: 2px; font-size: 12px; line-height: 18px;
+        color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere;
+      }
+      .dsh-notify-rhythm-summary[data-error="true"] { color: var(--dsw-alias-state-error-primary); }
+      .dsh-notify-rhythm-test { justify-self: start; }
+      @container (max-width: 560px) {
+        .dsh-notify-rhythm-head { display: none; }
+        .dsh-notify-rhythm-row { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; row-gap: 8px; padding: 14px 0 12px; }
+        .dsh-notify-rhythm-state { grid-column: 1 / -2; grid-row: 1; }
+        .dsh-notify-rhythm-test { grid-column: -2 / -1; grid-row: 1; justify-self: end; }
+        .dsh-notify-field-label { display: block; }
+        .dsh-notify-input { max-width: none; }
+        .dsh-notify-rhythm-summary { grid-column: 1 / -1; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .dsh-notify-button, .dsh-notify-input, .dsh-notify-switch-thumb { transition: none; }
+      }
+    `
 
     function readTimings(source) {
       const input = source && typeof source === 'object' ? source : {}
@@ -103,6 +188,32 @@ window.__ModuleLoader__.load({
         result[key] = Math.round(number)
       }
       return result
+    }
+
+    function timingErrors(drafts, values) {
+      const errors = {}
+      for (const key of TIMING_KEYS) {
+        const intervalRow = RHYTHM_ROWS.find((row) => row.intervalKey === key)
+        if (intervalRow && values[intervalRow.extraKey] === 0) continue
+        const raw = drafts[key]
+        const number = Number(raw)
+        const spec = TIMING_SPEC[key]
+        if (raw === '' || raw === null || raw === undefined
+          || !Number.isFinite(number) || !Number.isInteger(number)
+          || number < spec.min || number > spec.max) {
+          errors[key] = true
+        }
+      }
+      return errors
+    }
+
+    function timingErrorText(row, errors) {
+      const key = [row.intervalKey, row.rateKey, row.extraKey].find((field) => errors[field])
+      if (!key) return ''
+      const spec = TIMING_SPEC[key]
+      const message = STR.rangeError.replace('{min}', String(spec.min)).replace('{max}', String(spec.max))
+      const label = STR[FIELD_COLUMN[key]]
+      return zh ? `${label}：${message}` : `${label}: ${message}`
     }
 
     function rhythmSummary(row, timings) {
@@ -125,6 +236,9 @@ window.__ModuleLoader__.load({
     let currentJob = null
     const soundQueue = []
     let previewNodes = []
+    let previewKind = null
+    let previewGeneration = 0
+    const previewListeners = new Set()
     let runEffectTest = null
 
     function ensureAudio() {
@@ -256,18 +370,43 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function notifyPreviewChanged() {
+      for (const listener of previewListeners) listener(previewKind)
+    }
+
+    function subscribePreview(listener) {
+      previewListeners.add(listener)
+      return () => previewListeners.delete(listener)
+    }
+
     function stopPreview() {
+      previewGeneration += 1
+      previewKind = null
       for (const node of previewNodes) {
+        node.onended = null
         try { node.stop() } catch {}
       }
       previewNodes = []
+      notifyPreviewChanged()
     }
 
     function previewSound(kind, volume, timings) {
       stopPreview()
+      if (!(Number(volume) > 0)) return
       const ctx = ensureAudio()
       if (!ctx) return
+      const generation = previewGeneration
       addPattern(ctx, previewNodes, kind, volume, ctx.currentTime + 0.04, timings)
+      if (!previewNodes.length) return
+      previewKind = kind
+      const last = previewNodes[previewNodes.length - 1]
+      last.onended = () => {
+        if (generation !== previewGeneration || previewKind !== kind) return
+        previewKind = null
+        previewNodes = []
+        notifyPreviewChanged()
+      }
+      notifyPreviewChanged()
     }
 
     function shutAudio() {
@@ -293,25 +432,37 @@ window.__ModuleLoader__.load({
 
     function Button(props) {
       return h('button', {
-        type: 'button', onClick: props.onClick,
-        style: {
-          font: 'inherit', fontSize: '13px', lineHeight: '20px', color: 'var(--dsw-alias-label-primary)',
-          background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid var(--dsw-alias-border-l2)',
-          borderRadius: '8px', padding: '6px 12px', cursor: 'pointer',
-        },
+        type: 'button',
+        className: props.className ? `dsh-notify-button ${props.className}` : 'dsh-notify-button',
+        disabled: props.disabled === true,
+        'aria-label': props.ariaLabel,
+        title: props.title,
+        onClick: props.onClick,
       }, props.children)
+    }
+
+    function Toggle(props) {
+      return h('button', {
+        type: 'button',
+        role: 'switch',
+        className: 'dsh-notify-switch',
+        'aria-checked': props.checked,
+        'aria-label': props.label,
+        disabled: props.disabled === true,
+        onClick: () => props.onChange(!props.checked),
+      }, h('span', { className: 'dsh-notify-switch-thumb' }))
     }
 
     function Row(props) {
       return h('div', {
         style: {
-          display: 'flex', alignItems: 'center', gap: '16px', padding: '12px 2px', minWidth: 0,
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px', padding: '12px 0', minWidth: 0,
           borderBottom: props.last ? '0' : '0.5px solid var(--dsw-alias-border-l2)',
         },
       }, [
-        h('div', { key: 'text', style: { display: 'flex', flexDirection: 'column', gap: '2px', flex: 1, minWidth: 0 } }, [
-          h('div', { key: 't', style: { fontSize: '14px', lineHeight: '22px', color: 'var(--dsw-alias-label-primary)' } }, props.title),
-          props.description ? h('div', { key: 'd', style: { fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' } }, props.description) : null,
+        h('div', { key: 'text', style: { display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: 0 } }, [
+          h('div', { key: 't', style: { fontSize: '13px', fontWeight: 500, lineHeight: '1.5', color: 'var(--dsw-alias-label-primary)' } }, props.title),
+          props.description ? h('div', { key: 'd', style: { margin: 0, fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' } }, props.description) : null,
         ]),
         props.children,
       ])
@@ -328,156 +479,198 @@ window.__ModuleLoader__.load({
     function NotifyConfig(props) {
       const form = props.form
       const state = form && form.state
-      const ready = Boolean(state && state.status === 'ready' && state.value)
+      const status = state?.status ?? 'loading'
+      const ready = status === 'ready' && Boolean(state?.value)
       const value = ready ? state.value : null
+      const writable = ready && state?.writable !== false
+      const persistedPopup = ready ? value.popup !== false : true
       const persistedVolume = ready ? Math.max(0, Math.min(100, Number(value.volume) || 0)) : 0
       const persistedTimings = readTimings(value)
-      const timingSignature = TIMING_KEYS.map((key) => persistedTimings[key]).join('|')
+      const savedSignature = [persistedPopup ? '1' : '0', persistedVolume, ...TIMING_KEYS.map((key) => persistedTimings[key])].join('|')
+      const [draftPopup, setDraftPopup] = React.useState(persistedPopup)
       const [draftVolume, setDraftVolume] = React.useState(persistedVolume)
       const [timingDrafts, setTimingDrafts] = React.useState(() => {
         const initial = {}
         for (const key of TIMING_KEYS) initial[key] = String(persistedTimings[key])
         return initial
       })
-      const draftRef = React.useRef(persistedVolume)
-      const persistedRef = React.useRef(persistedVolume)
-      const timingRef = React.useRef(timingDrafts)
-      draftRef.current = draftVolume
-      persistedRef.current = persistedVolume
-      timingRef.current = timingDrafts
-
-      React.useEffect(() => {
-        setDraftVolume(persistedVolume)
-        draftRef.current = persistedVolume
-      }, [persistedVolume])
+      const [saveStatus, setSaveStatus] = React.useState('idle')
+      const [previewing, setPreviewing] = React.useState(previewKind)
 
       React.useEffect(() => {
         const next = {}
         for (const key of TIMING_KEYS) next[key] = String(persistedTimings[key])
+        setDraftPopup(persistedPopup)
+        setDraftVolume(persistedVolume)
         setTimingDrafts(next)
-        timingRef.current = next
-      }, [timingSignature])
+        setSaveStatus((current) => current === 'saved' ? 'saved' : 'idle')
+      }, [savedSignature])
 
-      React.useEffect(() => () => stopPreview(), [])
-
-      const commitVolume = () => {
-        if (!ready) return
-        const next = Math.round(Number(draftRef.current) || 0)
-        if (next !== persistedRef.current) {
-          form.mutate([{ op: 'set', path: ['volume'], value: next }])
+      React.useEffect(() => {
+        const unsubscribe = subscribePreview(setPreviewing)
+        setPreviewing(previewKind)
+        return () => {
+          unsubscribe()
+          stopPreview()
         }
+      }, [])
+
+      const draftTimings = readTimings(timingDrafts)
+      const errors = timingErrors(timingDrafts, draftTimings)
+      const invalid = Object.keys(errors).length > 0
+      const dirty = draftPopup !== persistedPopup
+        || draftVolume !== persistedVolume
+        || TIMING_KEYS.some((key) => draftTimings[key] !== persistedTimings[key])
+      const busy = saveStatus === 'saving'
+      const controlsDisabled = !writable || busy
+
+      const editVolume = (number) => {
+        setDraftVolume(Math.max(0, Math.min(100, Math.round(Number(number) || 0))))
+        setSaveStatus('idle')
       }
-      const commitTiming = (key) => {
-        if (!ready) return
-        const cleaned = readTimings(timingRef.current)[key]
-        const updated = { ...timingRef.current, [key]: String(cleaned) }
-        setTimingDrafts(updated)
-        timingRef.current = updated
-        if (cleaned !== persistedTimings[key]) {
-          form.mutate([{ op: 'set', path: [key], value: cleaned }])
+      const editTiming = (key, text) => {
+        setTimingDrafts((current) => ({ ...current, [key]: text }))
+        setSaveStatus('idle')
+      }
+      const saveDraft = async () => {
+        if (!writable || busy || invalid || !dirty) return
+        const ops = []
+        if (draftPopup !== persistedPopup) ops.push({ op: 'set', path: ['popup'], value: draftPopup })
+        if (draftVolume !== persistedVolume) ops.push({ op: 'set', path: ['volume'], value: draftVolume })
+        for (const key of TIMING_KEYS) {
+          if (draftTimings[key] !== persistedTimings[key]) ops.push({ op: 'set', path: [key], value: draftTimings[key] })
+        }
+        if (!ops.length) return
+        setSaveStatus('saving')
+        try {
+          const accepted = await form.mutate(ops)
+          setSaveStatus(accepted ? 'saved' : 'failed')
+        } catch {
+          setSaveStatus('failed')
         }
       }
       const triggerTest = (kind) => {
-        const timings = readTimings(timingRef.current)
-        if (typeof runEffectTest === 'function') runEffectTest(kind, draftVolume, timings)
-        else previewSound(kind, draftVolume, timings)
+        if (controlsDisabled) return
+        if (previewing === kind) {
+          stopPreview()
+          return
+        }
+        if (typeof runEffectTest === 'function') runEffectTest(kind, draftVolume, draftTimings, draftPopup)
+        else previewSound(kind, draftVolume, draftTimings)
       }
-      const timingInput = (row, fieldKey, label, value, disabled = false) => h('input', {
-        key: fieldKey,
+      const timingInput = (row, fieldKey, label, fieldValue, disabled, invalidField) => h('input', {
+        key: 'input',
         type: 'number',
+        className: 'dsh-notify-input',
         min: TIMING_SPEC[fieldKey].min,
         max: TIMING_SPEC[fieldKey].max,
         step: TIMING_SPEC[fieldKey].step,
-        value,
-        disabled,
-        'aria-label': `${STR[row.kind]} · ${label}`,
-        onChange: (event) => {
-          const next = { ...timingRef.current, [fieldKey]: event.target.value }
-          timingRef.current = next
-          setTimingDrafts(next)
-        },
-        onBlur: () => commitTiming(fieldKey),
-        onKeyDown: (event) => { if (event.key === 'Enter') event.currentTarget.blur() },
-        style: disabled ? { ...RHYTHM_INPUT_STYLE, opacity: 0.55, cursor: 'not-allowed' } : RHYTHM_INPUT_STYLE,
+        value: fieldValue,
+        disabled: controlsDisabled || disabled,
+        'aria-invalid': invalidField ? 'true' : undefined,
+        'aria-label': zh ? `${STR[row.kind]}：${label}` : `${STR[row.kind]}: ${label}`,
+        onChange: (event) => editTiming(fieldKey, event.target.value),
       })
 
       if (props.view !== 'page') return null
+      if (status === 'unavailable') {
+        return h('p', { role: 'status', style: { margin: 0, fontSize: '13px', color: 'var(--dsw-alias-label-secondary)' } }, STR.unavailable)
+      }
       if (!ready) {
         return h('p', { style: { margin: 0, fontSize: '13px', color: 'var(--dsw-alias-label-secondary)' } }, STR.loading)
       }
-      const draftTimings = readTimings(timingDrafts)
 
-      return h('div', { style: { display: 'flex', flexDirection: 'column', maxWidth: '720px' } }, [
-        h(Section, { key: 'switch' }, [
-          h(Row, {
-            key: 'enabled', title: STR.enabled, description: STR.enabledHint, last: false,
-          }, h('input', {
-            type: 'checkbox', checked: value.enabled !== false, 'aria-label': STR.enabled,
-            onChange: (event) => form.mutate([{ op: 'set', path: ['enabled'], value: event.target.checked }]),
-            style: { width: '18px', height: '18px', accentColor: 'var(--dsw-alias-brand-primary)' },
-          })),
-          h(Row, {
-            key: 'popup', title: STR.popup, description: STR.popupHint, last: true,
-          }, h('input', {
-            type: 'checkbox', checked: value.popup !== false, 'aria-label': STR.popup,
-            onChange: (event) => form.mutate([{ op: 'set', path: ['popup'], value: event.target.checked }]),
-            style: { width: '18px', height: '18px', accentColor: 'var(--dsw-alias-brand-primary)' },
-          })),
-        ]),
-        h(Section, { key: 'volume', title: STR.volume }, h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 2px' } }, [
+      let statusText = ''
+      if (busy) statusText = STR.saving
+      else if (saveStatus === 'failed') statusText = STR.saveFailed
+      else if (saveStatus === 'saved') statusText = STR.saved
+      else if (dirty) statusText = STR.unsaved
+      const saveDisabled = !writable || busy || invalid || !dirty
+
+      return h('div', { className: 'dsh-notify-settings', style: { display: 'flex', flexDirection: 'column', maxWidth: '720px' } }, [
+        h('style', { key: 'styles' }, STYLES),
+        writable ? null : h('p', {
+          key: 'readonly', role: 'status',
+          style: { margin: '0 0 12px', fontSize: '12px', lineHeight: '1.5', color: 'var(--dsw-alias-label-tertiary)' },
+        }, STR.readOnly),
+        h(Section, { key: 'notifications' }, h(Row, {
+          title: STR.popup, description: STR.popupHint,
+        }, h(Toggle, {
+          checked: draftPopup,
+          label: STR.popup,
+          disabled: controlsDisabled,
+          onChange: (checked) => {
+            setDraftPopup(checked)
+            setSaveStatus('idle')
+          },
+        }))),
+        h(Section, { key: 'volume', title: STR.volume }, h('div', {
+          style: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0' },
+        }, [
           h('input', {
-            type: 'range', min: 0, max: 100, step: 5, value: draftVolume, 'aria-label': STR.volume,
-            onChange: (event) => setDraftVolume(Number(event.target.value)),
-            onPointerUp: commitVolume, onMouseUp: commitVolume, onTouchEnd: commitVolume,
-            onKeyUp: commitVolume, onBlur: commitVolume,
-            style: { flex: 1, minWidth: 0, maxWidth: '320px', margin: 0, accentColor: 'var(--dsw-alias-brand-primary)' },
+            key: 'range',
+            type: 'range', className: 'dsh-notify-range', min: 0, max: 100, step: 5,
+            value: draftVolume, disabled: controlsDisabled, 'aria-label': STR.volume,
+            onChange: (event) => editVolume(event.target.value),
           }),
-          h('span', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)', minWidth: '38px', textAlign: 'right' } }, `${draftVolume}%`),
+          h('span', {
+            key: 'value',
+            style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)', minWidth: '38px', textAlign: 'right' },
+          }, `${draftVolume}%`),
         ])),
-        h(Section, { key: 'timing', title: STR.timing }, h('div', { style: { display: 'flex', flexDirection: 'column' } }, [
-          h('div', { key: 'heading', style: { display: 'grid', gridTemplateColumns: RHYTHM_GRID, columnGap: '12px', alignItems: 'end', padding: '8px 0 6px' } }, [
-            h('span', { key: 'state', style: RHYTHM_HEADING_STYLE }, STR.colState),
-            h('span', { key: 'interval', style: RHYTHM_HEADING_STYLE }, STR.colInterval),
-            h('span', { key: 'rate', style: RHYTHM_HEADING_STYLE }, STR.colRate),
-            h('span', { key: 'extra', style: RHYTHM_HEADING_STYLE }, STR.colExtra),
+        h(Section, { key: 'timing', title: STR.timing }, h('div', { className: 'dsh-notify-rhythm' }, [
+          h('div', { key: 'heading', className: 'dsh-notify-rhythm-head' }, [
+            h('span', { key: 'state' }, STR.colState),
+            h('span', { key: 'interval' }, STR.colInterval),
+            h('span', { key: 'rate' }, STR.colRate),
+            h('span', { key: 'extra' }, STR.colExtra),
+            h('span', { key: 'test' }, STR.colTest),
           ]),
           ...RHYTHM_ROWS.map((row) => {
-            const extraGroups = draftTimings[row.extraKey]
-            const noExtraGroups = extraGroups === 0
-            return h('div', {
-              key: row.kind,
-              style: {
-                display: 'grid', gridTemplateColumns: RHYTHM_GRID, columnGap: '12px', rowGap: '4px',
-                alignItems: 'center', padding: '12px 0 10px',
-                borderTop: '0.5px solid var(--dsw-alias-border-l2)',
-              },
-            }, [
-              h('span', {
-                key: 'label', style: { fontSize: '14px', lineHeight: '22px', color: 'var(--dsw-alias-label-primary)' },
-              }, STR[row.kind]),
-              timingInput(row, row.intervalKey, STR.colInterval, noExtraGroups ? '0' : timingDrafts[row.intervalKey], noExtraGroups),
-              timingInput(row, row.rateKey, STR.colRate, timingDrafts[row.rateKey]),
-              timingInput(row, row.extraKey, STR.colExtra, timingDrafts[row.extraKey]),
+            const errorText = timingErrorText(row, errors)
+            const noExtraGroups = draftTimings[row.extraKey] === 0
+            const quiet = !(draftVolume > 0) && !draftPopup
+            const testDisabled = controlsDisabled || (previewing !== row.kind && (Boolean(errorText) || quiet))
+            const field = (key, label, fieldValue, disabled) => h('label', { key, className: 'dsh-notify-field' }, [
+              h('span', { key: 'label', className: 'dsh-notify-field-label' }, label),
+              timingInput(row, key, label, fieldValue, disabled, Boolean(errors[key])),
+            ])
+            return h('div', { key: row.kind, className: 'dsh-notify-rhythm-row' }, [
+              h('span', { key: 'state', className: 'dsh-notify-rhythm-state' }, STR[row.kind]),
+              field(row.intervalKey, STR.colInterval, noExtraGroups ? '0' : timingDrafts[row.intervalKey], noExtraGroups),
+              field(row.rateKey, STR.colRate, timingDrafts[row.rateKey], false),
+              field(row.extraKey, STR.colExtra, timingDrafts[row.extraKey], false),
+              h(Button, {
+                key: 'test',
+                className: 'dsh-notify-rhythm-test',
+                disabled: testDisabled,
+                ariaLabel: `${previewing === row.kind ? STR.stop : STR.play} — ${STR[row.kind]}`,
+                onClick: () => triggerTest(row.kind),
+              }, previewing === row.kind ? STR.stop : STR.play),
               h('div', {
                 key: 'summary',
-                style: {
-                  gridColumn: '1 / -1', marginTop: '2px', fontSize: '12px', lineHeight: '18px',
-                  color: 'var(--dsw-alias-label-secondary)',
-                },
-              }, rhythmSummary(row, draftTimings)),
+                className: 'dsh-notify-rhythm-summary',
+                'data-error': errorText ? 'true' : 'false',
+                role: errorText ? 'status' : undefined,
+              }, errorText || rhythmSummary(row, draftTimings)),
             ])
           }),
         ])),
-        h(Section, { key: 'previews', title: STR.previews }, h('div', { style: { display: 'flex', flexDirection: 'column' } }, [
-          h('div', { key: 'hint', style: { padding: '4px 2px 2px', fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' } }, STR.testHint),
-          h(Row, { key: 'waiting', title: STR.waiting, description: STR.waitHint },
-            h(Button, { onClick: () => triggerTest('waiting') }, STR.play)),
-          h(Row, { key: 'completed', title: STR.completed, description: STR.doneHint },
-            h(Button, { onClick: () => triggerTest('completed') }, STR.play)),
-          h(Row, { key: 'interrupted', title: STR.interrupted, description: STR.interruptedHint, last: true },
-            h(Button, { onClick: () => triggerTest('interrupted') }, STR.play)),
-        ])),
-        h('p', { key: 'notes', style: { margin: '22px 0 0', fontSize: '12px', lineHeight: '19px', color: 'var(--dsw-alias-label-secondary)' } }, STR.notes),
+        (writable && (dirty || invalid || saveStatus === 'saved' || saveStatus === 'failed')) ? h('div', {
+          key: 'footer',
+          style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '12px', paddingTop: '16px' },
+        }, [
+          h('span', {
+            key: 'status', role: 'status',
+            style: {
+              fontSize: '12px', lineHeight: '1.5',
+              color: saveStatus === 'failed' ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-secondary)',
+            },
+          }, statusText),
+          writable ? h(Button, {
+            key: 'save', className: 'dsh-notify-save', disabled: saveDisabled, onClick: saveDraft,
+          }, busy ? STR.saving : STR.save) : null,
+        ]) : null,
       ])
     }
 
@@ -504,7 +697,7 @@ window.__ModuleLoader__.load({
           const present = () => {
             if (disposed || Notification.permission !== 'granted') return
             try {
-              const note = new Notification(STR[message.kind] || 'DSH Notify', {
+              const note = new Notification('', {
                 body: message.summary,
                 tag: `dsh-notify:${message.id}`,
                 silent: true,
@@ -537,8 +730,9 @@ window.__ModuleLoader__.load({
           if (disposed || !message || typeof message !== 'object') return
           if (message.type === 'notify') {
             enqueueSound(message.kind, message.id, message.volume, message.timings)
+          } else if (message.type === 'notifyReady') {
+            if (message.popup === false || typeof message.summary !== 'string' || !message.summary.trim()) return
             if (document.hasFocus()) return
-            if (message.popup === false) return
             showSystemNote(message)
           } else if (message.type === 'resolveWaiting') {
             cancelWaitingSound(message.id)
@@ -546,9 +740,10 @@ window.__ModuleLoader__.load({
           }
         }
 
-        const runTest = (kind, volume, timings) => {
+        const runTest = (kind, volume, timings, popup) => {
           if (disposed || !['waiting', 'completed', 'interrupted'].includes(kind)) return
           previewSound(kind, volume, timings)
+          if (!popup) return
           const message = {
             id: `test-${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
             kind,
