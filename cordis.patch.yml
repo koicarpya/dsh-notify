@@ -1,5 +1,5 @@
 # dsh-notify: three-state sound + native reminder popup for DSH Desktop.
 - insert:
     - id: dsh-notify
-      name: dsh-notify
+      name: dsh-notify-win32
       config: {}

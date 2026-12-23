@@ -1,9 +1,17 @@
 {
-  "name": "dsh-notify",
-  "version": "0.3.0",
+  "name": "dsh-notify-win32",
+  "version": "0.4.0",
   "description": "A notification plugin for DeepSeek Harness Desktop on Windows.",
   "license": "MIT",
   "author": "koicarpya",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/koicarpya/dsh-notify.git"
+  },
+  "homepage": "https://github.com/koicarpya/dsh-notify#readme",
+  "bugs": {
+    "url": "https://github.com/koicarpya/dsh-notify/issues"
+  },
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -46,7 +54,10 @@
     },
     "client": {
       "platform": "web",
-      "immediately": true
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
     }
   }
 }

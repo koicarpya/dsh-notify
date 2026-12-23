@@ -1,10 +1,11 @@
 /* DSH Notify: Windows system notifications, three sound patterns and settings. */
 window.__ModuleLoader__.load({
-  id: 'dsh-notify',
+  id: 'dsh-notify-win32',
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const ROW_KEY = 'dsh-notify#dsh-notify'
+    const BUNDLE_NAME = 'dsh-notify-win32'
+    const ENTRY_ID = 'dsh-notify'
     const EVENT_ROUTE = '/__dsh-notify/events'
     const zh = String(navigator.language || '').toLowerCase().startsWith('zh')
 
@@ -193,8 +194,6 @@ window.__ModuleLoader__.load({
     function timingErrors(drafts, values) {
       const errors = {}
       for (const key of TIMING_KEYS) {
-        const intervalRow = RHYTHM_ROWS.find((row) => row.intervalKey === key)
-        if (intervalRow && values[intervalRow.extraKey] === 0) continue
         const raw = drafts[key]
         const number = Number(raw)
         const spec = TIMING_SPEC[key]
@@ -476,9 +475,18 @@ window.__ModuleLoader__.load({
       ])
     }
 
+    function useConfigSnapshot(form) {
+      const [snapshot, setSnapshot] = React.useState(() => form.getSnapshot())
+      React.useEffect(() => {
+        setSnapshot(form.getSnapshot())
+        return form.subscribe(() => setSnapshot(form.getSnapshot()))
+      }, [form])
+      return snapshot
+    }
+
     function NotifyConfig(props) {
-      const form = props.form
-      const state = form && form.state
+      const form = props.scope
+      const state = useConfigSnapshot(form)
       const status = state?.status ?? 'loading'
       const ready = status === 'ready' && Boolean(state?.value)
       const value = ready ? state.value : null
@@ -543,7 +551,7 @@ window.__ModuleLoader__.load({
         if (!ops.length) return
         setSaveStatus('saving')
         try {
-          const accepted = await form.mutate(ops)
+          const accepted = await form.mutate(ops, state.revision)
           setSaveStatus(accepted ? 'saved' : 'failed')
         } catch {
           setSaveStatus('failed')
@@ -558,7 +566,7 @@ window.__ModuleLoader__.load({
         if (typeof runEffectTest === 'function') runEffectTest(kind, draftVolume, draftTimings, draftPopup)
         else previewSound(kind, draftVolume, draftTimings)
       }
-      const timingInput = (row, fieldKey, label, fieldValue, disabled, invalidField) => h('input', {
+      const timingInput = (row, fieldKey, label, fieldValue, invalidField) => h('input', {
         key: 'input',
         type: 'number',
         className: 'dsh-notify-input',
@@ -566,7 +574,7 @@ window.__ModuleLoader__.load({
         max: TIMING_SPEC[fieldKey].max,
         step: TIMING_SPEC[fieldKey].step,
         value: fieldValue,
-        disabled: controlsDisabled || disabled,
+        disabled: controlsDisabled,
         'aria-invalid': invalidField ? 'true' : undefined,
         'aria-label': zh ? `${STR[row.kind]}：${label}` : `${STR[row.kind]}: ${label}`,
         onChange: (event) => editTiming(fieldKey, event.target.value),
@@ -628,18 +636,17 @@ window.__ModuleLoader__.load({
           ]),
           ...RHYTHM_ROWS.map((row) => {
             const errorText = timingErrorText(row, errors)
-            const noExtraGroups = draftTimings[row.extraKey] === 0
             const quiet = !(draftVolume > 0) && !draftPopup
             const testDisabled = controlsDisabled || (previewing !== row.kind && (Boolean(errorText) || quiet))
-            const field = (key, label, fieldValue, disabled) => h('label', { key, className: 'dsh-notify-field' }, [
+            const field = (key, label, fieldValue, invalidField) => h('label', { key, className: 'dsh-notify-field' }, [
               h('span', { key: 'label', className: 'dsh-notify-field-label' }, label),
-              timingInput(row, key, label, fieldValue, disabled, Boolean(errors[key])),
+              timingInput(row, key, label, fieldValue, invalidField),
             ])
             return h('div', { key: row.kind, className: 'dsh-notify-rhythm-row' }, [
               h('span', { key: 'state', className: 'dsh-notify-rhythm-state' }, STR[row.kind]),
-              field(row.intervalKey, STR.colInterval, noExtraGroups ? '0' : timingDrafts[row.intervalKey], noExtraGroups),
-              field(row.rateKey, STR.colRate, timingDrafts[row.rateKey], false),
-              field(row.extraKey, STR.colExtra, timingDrafts[row.extraKey], false),
+              field(row.intervalKey, STR.colInterval, timingDrafts[row.intervalKey], Boolean(errors[row.intervalKey])),
+              field(row.rateKey, STR.colRate, timingDrafts[row.rateKey], Boolean(errors[row.rateKey])),
+              field(row.extraKey, STR.colExtra, timingDrafts[row.extraKey], Boolean(errors[row.extraKey])),
               h(Button, {
                 key: 'test',
                 className: 'dsh-notify-rhythm-test',
@@ -675,6 +682,7 @@ window.__ModuleLoader__.load({
     }
 
     function apply(ctx) {
+      const form = ctx.configForms.get(ENTRY_ID)
       ctx.effect(() => {
         let disposed = false
         let controller = null
@@ -795,11 +803,11 @@ window.__ModuleLoader__.load({
         }
       })
 
-      ctx.effect(() => ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
-        name: 'plugins.row.config', key: ROW_KEY, label: () => 'DSH Notify',
-      }, NotifyConfig)))
+      ctx.effect(() => ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+        name: 'plugins.bundle.config', key: BUNDLE_NAME, label: () => 'DSH Notify',
+      }, (props) => h(NotifyConfig, { view: props.view, scope: form }))))
     }
 
-    return { inject: ['slots'], apply }
+    return { inject: ['slots', 'configForms'], apply }
   },
 })

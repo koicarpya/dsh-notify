@@ -9,6 +9,8 @@ const read = (file) => readFileSync(resolve(root, file), 'utf8')
 
 test('plugin metadata restores a concise localized introduction', () => {
   const manifest = JSON.parse(read('package.json'))
+  assert.equal(manifest.name, 'dsh-notify-win32')
+  assert.equal(manifest.version, '0.4.0')
   assert.equal(manifest.description, 'A notification plugin for DeepSeek Harness Desktop on Windows.')
   assert.ok(manifest.files.includes('docs'))
   assert.ok(manifest.files.includes('lib/summary.js'))
@@ -22,6 +24,19 @@ test('plugin metadata restores a concise localized introduction', () => {
     assert.equal(meta.description, descriptions[locale])
     assert.ok(existsSync(resolve(root, meta.detail)))
   }
+})
+
+test('configuration renders on the bundle page through the official config form service', () => {
+  const manifest = JSON.parse(read('package.json'))
+  const client = read('client.js')
+  assert.match(client, /id: 'dsh-notify-win32'/)
+  assert.ok(client.includes(`const BUNDLE_NAME = '${manifest.name}'`))
+  assert.match(client, /name: 'plugins\.bundle\.config'/)
+  assert.doesNotMatch(client, /name: 'plugins\.row\.config'/)
+  assert.match(client, /ctx\.configForms\.get\(ENTRY_ID\)/)
+  assert.match(client, /return \{ inject: \['slots', 'configForms'\], apply \}/)
+  assert.ok(manifest.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-settings'))
+  assert.doesNotMatch(client, /noExtraGroups/)
 })
 
 test('detail documents contain one image line pointing to a packaged text-free SVG', () => {

@@ -7,8 +7,8 @@ import { normalizeConfig } from '../index.js'
 function loadClient(language = 'zh-CN') {
   const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
     .replace(
-      'return { inject: [\'slots\'], apply }',
-      'return { inject: [\'slots\'], apply, __test: { readTimings, rhythmSummary, timingErrors, addPattern, RHYTHM_ROWS } }',
+      'return { inject: [\'slots\', \'configForms\'], apply }',
+      'return { inject: [\'slots\', \'configForms\'], apply, __test: { readTimings, rhythmSummary, timingErrors, addPattern, RHYTHM_ROWS, BUNDLE_NAME, ENTRY_ID } }',
     )
   let definition
   const sandbox = {
@@ -49,14 +49,16 @@ test('default rhythm uses the three confirmed parameter sets', () => {
   })
 })
 
-test('invalid drafts are marked without silently treating them as saved values', () => {
+test('invalid drafts are marked without silently treating them as saved values or exempting the interval', () => {
   const client = loadClient()
   const valid = Object.fromEntries(Object.entries(client.readTimings({})).map(([key, value]) => [key, String(value)]))
   assert.deepEqual({ ...client.timingErrors(valid, client.readTimings(valid)) }, {})
   const invalid = { ...valid, waitInterval: '', waitRate: '99', doneExtraGroups: '0' }
   assert.deepEqual({ ...client.timingErrors(invalid, client.readTimings(invalid)) }, { waitInterval: true, waitRate: true })
   const single = { ...valid, doneInterval: '0', doneExtraGroups: '0' }
-  assert.deepEqual({ ...client.timingErrors(single, client.readTimings(single)) }, {})
+  assert.deepEqual({ ...client.timingErrors(single, client.readTimings(single)) }, { doneInterval: true })
+  const editable = { ...valid, doneInterval: '12', doneExtraGroups: '0' }
+  assert.deepEqual({ ...client.timingErrors(editable, client.readTimings(editable)) }, {})
 })
 
 test('host timing values are clamped and legacy counters migrate', () => {
@@ -90,6 +92,21 @@ test('dynamic summaries follow the approved wording and update with inputs', () 
   assert.equal(client.rhythmSummary(waiting, edited), '第 0、2、4、6 秒开始一组 · 每组响 2 次 · 共 4 组')
   const single = client.readTimings({ waitExtraGroups: 0 })
   assert.equal(client.rhythmSummary(waiting, single), '第 0 秒开始一组 · 每组响 1 次 · 共 1 组')
+})
+
+test('completion supports several groups through the shared editable rhythm model', () => {
+  const client = loadClient()
+  assert.equal(client.BUNDLE_NAME, 'dsh-notify-win32')
+  assert.equal(client.ENTRY_ID, 'dsh-notify')
+  const completed = client.readTimings({ doneInterval: 5, doneRate: 2, doneExtraGroups: 2 })
+  assert.equal(
+    client.rhythmSummary(client.RHYTHM_ROWS[1], completed),
+    '第 0、5、10 秒开始一组 · 每组响 2 次 · 共 3 组',
+  )
+  const captured = capture('completed', { doneInterval: 5, doneRate: 2, doneExtraGroups: 2 })
+  assert.equal(captured.nodes.length, 24)
+  assert.ok(captured.starts.includes(10 + 5))
+  assert.ok(captured.starts.includes(10 + 10))
 })
 
 test('one shared scheduler repeats full one-shot cues at the configured rate', () => {
