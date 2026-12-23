@@ -1,4 +1,4 @@
-/* DSH Notify: DSH-rendered reminder cards, native Electron notifications and sound. */
+/* DSH Notify: Windows system notifications, three sound patterns and settings. */
 window.__ModuleLoader__.load({
   id: 'dsh-notify',
   factory(require) {
@@ -12,19 +12,28 @@ window.__ModuleLoader__.load({
       waiting: '等待处理',
       completed: '任务完成',
       interrupted: '任务中断',
-      close: '关闭提醒',
       title: 'DSH Notify',
       intro: '三种状态，三种节奏。提醒音在前台和后台都会播放。',
       enabled: '启用提醒',
-      enabledHint: '总开关。关闭后不响铃，也不显示提示卡。',
+      enabledHint: '总开关。关闭后不响铃，也不发送 Windows 系统通知。',
       popup: '显示弹窗',
-      popupHint: '关闭后不再显示提示卡与系统通知；提示音仍然播放。',
+      popupHint: '关闭后不再发送 Windows 系统通知；提示音仍然播放。',
       volume: '音量',
+      timing: '提醒节奏',
+      timingHint: '可按需要调整各状态的间隔、次数与组数；修改后点击空白处或按 Enter 保存。',
+      waitInterval: '等待处理：间隔（秒）',
+      waitCount: '等待处理：最多提醒次数',
+      doneInterval: '任务完成：间隔（秒，次数大于 1 时生效）',
+      doneCount: '任务完成：提醒次数',
+      burstBeats: '任务中断：每组响铃次数',
+      burstSeconds: '任务中断：每组总时长（秒）',
+      burstGap: '任务中断：组间空档（秒）',
+      burstGroups: '任务中断：组数',
       previews: '测试效果',
-      testHint: '点击即可试听提示音并预览提示卡；测试时即使 DSH 在前台也会显示。',
-      waitHint: '下行双音 · 每 3 秒 1 次，最多 3 次',
-      doneHint: '上行琶音 · 仅 1 次',
-      interruptedHint: '低沉急促警示音 · 1 秒 3 声，空 5 秒，共 3 组',
+      testHint: '点击即可试听提示音并发送 Windows 系统通知；测试时即使 DSH 在前台也会显示。',
+      waitHint: '下行“叮—咚”双音',
+      doneHint: '上行琶音',
+      interruptedHint: '低沉急促警示音',
       play: '测试',
       test_waiting: '测试提醒：任务正在等待你处理。',
       test_completed: '测试提醒：任务已经完成。',
@@ -35,19 +44,28 @@ window.__ModuleLoader__.load({
       waiting: 'Waiting for you',
       completed: 'Task completed',
       interrupted: 'Task interrupted',
-      close: 'Dismiss reminder',
       title: 'DSH Notify',
       intro: 'Three states, three rhythms. Cues play in front or in the background.',
       enabled: 'Enable reminders',
-      enabledHint: 'Master switch. When off, no sound or cards.',
+      enabledHint: 'Master switch. When off, no sound and no Windows notifications.',
       popup: 'Show popup',
-      popupHint: 'When off, reminder cards and system notifications are hidden; sounds still play.',
+      popupHint: 'When off, Windows notifications are not sent; sounds still play.',
       volume: 'Volume',
+      timing: 'Reminder rhythm',
+      timingHint: 'Adjust the interval, repeat count and groups for each state; click outside or press Enter to save.',
+      waitInterval: 'Waiting: interval (seconds)',
+      waitCount: 'Waiting: maximum reminders',
+      doneInterval: 'Completed: interval (seconds, used when count > 1)',
+      doneCount: 'Completed: reminder count',
+      burstBeats: 'Interrupted: beats per group',
+      burstSeconds: 'Interrupted: seconds per group',
+      burstGap: 'Interrupted: gap between groups (seconds)',
+      burstGroups: 'Interrupted: group count',
       previews: 'Test effects',
-      testHint: 'Plays the sound and previews the card; even while DSH is in front.',
-      waitHint: 'Descending chime · every 3 seconds, up to 3 times',
-      doneHint: 'Rising arpeggio · plays once',
-      interruptedHint: 'Low urgent buzzer · 3 beats in 1 s, 5 s pause, 3 groups',
+      testHint: 'Plays the sound and sends a Windows notification; even while DSH is in front.',
+      waitHint: 'Descending ding-dong chime',
+      doneHint: 'Rising arpeggio',
+      interruptedHint: 'Low urgent buzzer',
       play: 'Test',
       test_waiting: 'Test reminder: the task is waiting for you.',
       test_completed: 'Test reminder: the task is complete.',
@@ -56,57 +74,59 @@ window.__ModuleLoader__.load({
       loading: 'Loading settings…',
     }
 
-    const COLORS = {
-      waiting: 'var(--dsw-alias-state-warn-primary)',
-      completed: 'var(--dsw-alias-state-success-primary)',
-      interrupted: 'var(--dsw-alias-state-error-primary)',
+    const TIMING_SPEC = {
+      waitInterval: { min: 0.5, max: 60, step: 0.5 },
+      waitCount: { min: 1, max: 20, step: 1, integer: true },
+      doneInterval: { min: 1, max: 60, step: 0.5 },
+      doneCount: { min: 1, max: 20, step: 1, integer: true },
+      burstBeats: { min: 1, max: 20, step: 1, integer: true },
+      burstSeconds: { min: 0.2, max: 10, step: 0.1 },
+      burstGap: { min: 0, max: 60, step: 0.5 },
+      burstGroups: { min: 1, max: 20, step: 1, integer: true },
+    }
+    const TIMING_KEYS = Object.keys(TIMING_SPEC)
+    const DEFAULT_TIMINGS = {
+      waitInterval: 3, waitCount: 3, doneInterval: 3, doneCount: 1,
+      burstBeats: 3, burstSeconds: 1, burstGap: 5, burstGroups: 3,
     }
 
-    // Keep the snapshot stable so React can subscribe cheaply.
-    const store = {
-      items: [],
-      snapshot: [],
-      listeners: new Set(),
-      changed() {
-        store.snapshot = store.items.slice()
-        for (const listener of [...store.listeners]) listener()
-      },
-      subscribe(listener) {
-        store.listeners.add(listener)
-        return () => store.listeners.delete(listener)
-      },
-      add(item) {
-        if (store.items.some((entry) => entry.id === item.id)) return
-        store.items = [...store.items, item].slice(-3)
-        store.changed()
-      },
-      remove(id) {
-        const next = store.items.filter((entry) => entry.id !== id)
-        if (next.length === store.items.length) return
-        store.items = next
-        store.changed()
-      },
-      clear() {
-        if (!store.items.length) return
-        store.items = []
-        store.changed()
-      },
+    function readTimings(source) {
+      const input = source && typeof source === 'object' ? source : {}
+      const result = {}
+      for (const key of TIMING_KEYS) {
+        const spec = TIMING_SPEC[key]
+        let number = Number(input[key])
+        if (!Number.isFinite(number)) number = DEFAULT_TIMINGS[key]
+        number = Math.min(spec.max, Math.max(spec.min, number))
+        result[key] = spec.integer ? Math.round(number) : number
+      }
+      return result
     }
 
-    function useToasts() {
-      const [items, setItems] = React.useState(store.snapshot)
-      React.useEffect(() => {
-        setItems(store.snapshot)
-        return store.subscribe(() => setItems(store.snapshot))
-      }, [])
-      return items
+    function formatNumber(number) {
+      return String(Math.round(Number(number) * 100) / 100)
+    }
+
+    function describePattern(kind, timings) {
+      if (kind === 'waiting') {
+        return zh
+          ? `下行“叮—咚”双音 · 每 ${formatNumber(timings.waitInterval)} 秒 1 次，最多 ${timings.waitCount} 次`
+          : `Descending ding-dong chime · every ${formatNumber(timings.waitInterval)} s, up to ${timings.waitCount} times`
+      }
+      if (kind === 'completed') {
+        if (timings.doneCount <= 1) return zh ? '上行琶音 · 仅 1 次' : 'Rising arpeggio · plays once'
+        return zh
+          ? `上行琶音 · ${timings.doneCount} 次，间隔 ${formatNumber(timings.doneInterval)} 秒`
+          : `Rising arpeggio · ${timings.doneCount} times, every ${formatNumber(timings.doneInterval)} s`
+      }
+      return zh
+        ? `低沉急促警示音 · 每组 ${formatNumber(timings.burstSeconds)} 秒内 ${timings.burstBeats} 声，空 ${formatNumber(timings.burstGap)} 秒，共 ${timings.burstGroups} 组`
+        : `Low urgent buzzer · ${timings.burstBeats} beats in ${formatNumber(timings.burstSeconds)} s, ${formatNumber(timings.burstGap)} s gap, ${timings.burstGroups} groups`
     }
 
     // ---------------------------------------------------------------------
     // Sound: three deliberately different timbres, all generated in the page.
-    // waiting     C6 -> G5 "ding-dong", repeated at 0 / 3 / 6 s
-    // completed   C5 E5 G5 C6 rising triangle arpeggio, once
-    // interrupted low descending sawtooth buzz, 3 beats in 1 s x 3 groups
+    // The interval, count and group numbers come from the plugin settings.
     // ---------------------------------------------------------------------
     let audioCtx = null
     let currentJob = null
@@ -142,13 +162,15 @@ window.__ModuleLoader__.load({
       nodes.push(osc)
     }
 
-    function addPattern(ctx, nodes, kind, volume, start) {
+    function addPattern(ctx, nodes, kind, volume, start, timings) {
       const v = Math.max(0, Math.min(100, Number(volume) || 0)) / 100
       if (!(v > 0)) return
+      const t = readTimings(timings)
       if (kind === 'waiting') {
-        for (const offset of [0, 3, 6]) {
-          pushTone(ctx, nodes, start + offset, 1046.5, 0.2, 'sine', 0.11 * v)
-          pushTone(ctx, nodes, start + offset + 0.17, 783.99, 0.38, 'sine', 0.1 * v)
+        for (let n = 0; n < t.waitCount; n += 1) {
+          const at = start + n * t.waitInterval
+          pushTone(ctx, nodes, at, 1046.5, 0.2, 'sine', 0.11 * v)
+          pushTone(ctx, nodes, at + 0.17, 783.99, 0.38, 'sine', 0.1 * v)
         }
       } else if (kind === 'completed') {
         const melody = [
@@ -157,13 +179,19 @@ window.__ModuleLoader__.load({
           [0.24, 783.99, 0.16],
           [0.36, 1046.5, 0.5],
         ]
-        for (const [offset, frequency, duration] of melody) {
-          pushTone(ctx, nodes, start + offset, frequency, duration, 'triangle', 0.13 * v)
+        for (let n = 0; n < t.doneCount; n += 1) {
+          const at = start + n * t.doneInterval
+          for (const [offset, frequency, duration] of melody) {
+            pushTone(ctx, nodes, at + offset, frequency, duration, 'triangle', 0.13 * v)
+          }
         }
       } else if (kind === 'interrupted') {
-        for (let group = 0; group < 3; group += 1) {
-          for (let beat = 0; beat < 3; beat += 1) {
-            pushTone(ctx, nodes, start + group * 6 + beat * 0.333, 196, 0.17, 'sawtooth', 0.19 * v, 150)
+        const spacing = t.burstSeconds / Math.max(1, t.burstBeats)
+        const beatDuration = Math.min(0.17, Math.max(0.05, spacing * 0.55))
+        for (let group = 0; group < t.burstGroups; group += 1) {
+          const groupStart = start + group * (t.burstSeconds + t.burstGap)
+          for (let beat = 0; beat < t.burstBeats; beat += 1) {
+            pushTone(ctx, nodes, groupStart + beat * spacing, 196, beatDuration, 'sawtooth', 0.19 * v, 150)
           }
         }
       }
@@ -182,7 +210,7 @@ window.__ModuleLoader__.load({
           return
         }
         job.nodes = []
-        addPattern(ctx, job.nodes, job.kind, job.volume, ctx.currentTime + 0.04)
+        addPattern(ctx, job.nodes, job.kind, job.volume, ctx.currentTime + 0.04, job.timings)
         if (!job.nodes.length) continue
         currentJob = job
         const last = job.nodes[job.nodes.length - 1]
@@ -206,10 +234,10 @@ window.__ModuleLoader__.load({
       job.cleanupTimer = timer
     }
 
-    function enqueueSound(kind, id, volume) {
+    function enqueueSound(kind, id, volume, timings) {
       if (!(Number(volume) > 0)) return
       if (soundQueue.some((job) => job.id === id) || (currentJob && currentJob.id === id)) return
-      soundQueue.push({ id, kind, volume, nodes: [], finished: false, cancelled: false })
+      soundQueue.push({ id, kind, volume, timings: readTimings(timings), nodes: [], finished: false, cancelled: false })
       pumpQueue()
     }
 
@@ -239,11 +267,11 @@ window.__ModuleLoader__.load({
       previewNodes = []
     }
 
-    function previewSound(kind, volume) {
+    function previewSound(kind, volume, timings) {
       stopPreview()
       const ctx = ensureAudio()
       if (!ctx) return
-      addPattern(ctx, previewNodes, kind, volume, ctx.currentTime + 0.04)
+      addPattern(ctx, previewNodes, kind, volume, ctx.currentTime + 0.04, timings)
     }
 
     function shutAudio() {
@@ -265,85 +293,6 @@ window.__ModuleLoader__.load({
         try { audioCtx.close() } catch {}
         audioCtx = null
       }
-    }
-
-    // ---------------------------------------------------------------------
-    // DSH-rendered cards and the matching Electron system notifications.
-    // ---------------------------------------------------------------------
-    function NotificationIcon(props) {
-      const common = {
-        width: 18, height: 18, viewBox: '0 0 20 20', 'aria-hidden': true, fill: 'none',
-        stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round',
-      }
-      if (props.kind === 'completed') {
-        return h('svg', common, [
-          h('circle', { key: 'c', cx: 10, cy: 10, r: 7.4 }),
-          h('path', { key: 'p', d: 'm6.3 10.2 2.5 2.5 5-5.3' }),
-        ])
-      }
-      if (props.kind === 'interrupted') {
-        return h('svg', common, [
-          h('path', { key: 't', d: 'M10 3.5 17 16.2H3L10 3.5Z' }),
-          h('path', { key: 'b', d: 'M10 8.2v3.3' }),
-          h('circle', { key: 'd', cx: 10, cy: 13.6, r: 0.8, fill: 'currentColor', stroke: 'none' }),
-        ])
-      }
-      return h('svg', common, [
-        h('circle', { key: 'c', cx: 10, cy: 10, r: 7.4 }),
-        h('path', { key: 'p', d: 'M10 6.1v4.4l2.8 1.6' }),
-      ])
-    }
-
-    function ToastCard(props) {
-      const item = props.item
-      const accent = COLORS[item.kind] || 'var(--dsw-alias-brand-primary)'
-      return h('div', {
-        role: 'status',
-        'aria-live': item.kind === 'interrupted' ? 'assertive' : 'polite',
-        style: {
-          pointerEvents: 'auto', display: 'flex', alignItems: 'flex-start', gap: '10px',
-          padding: '12px 10px 12px 13px', boxSizing: 'border-box', width: '100%',
-          background: 'var(--dsw-alias-bg-overlay)',
-          border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '14px',
-          color: 'var(--dsw-alias-label-primary)',
-          boxShadow: '0 6px 24px color-mix(in srgb, var(--dsw-alias-label-primary) 13%, transparent)',
-          fontFamily: 'inherit',
-        },
-      }, [
-        h('div', {
-          key: 'icon',
-          style: {
-            flex: 'none', width: '28px', height: '28px', borderRadius: '9px', display: 'grid',
-            placeItems: 'center', color: accent, background: 'var(--dsw-alias-bg-layer-2)',
-          },
-        }, h(NotificationIcon, { kind: item.kind })),
-        h('div', { key: 'text', style: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' } }, [
-          h('div', { key: 'title', style: { fontSize: '13px', fontWeight: 600, lineHeight: '19px', color: 'var(--dsw-alias-label-primary)' } }, STR[item.kind] || item.kind),
-          h('div', { key: 'body', style: { fontSize: '13px', lineHeight: '19px', color: 'var(--dsw-alias-label-secondary)', overflowWrap: 'anywhere' } }, item.summary),
-        ]),
-        h('button', {
-          key: 'close', type: 'button', 'aria-label': STR.close, title: STR.close,
-          onClick: () => store.remove(item.id),
-          style: {
-            flex: 'none', width: '24px', height: '24px', padding: 0, marginTop: '-1px',
-            border: 'none', borderRadius: '7px', background: 'transparent',
-            color: 'var(--dsw-alias-label-secondary)', cursor: 'pointer',
-            fontSize: '18px', lineHeight: '20px', fontFamily: 'inherit',
-          },
-        }, '×'),
-      ])
-    }
-
-    function ToastStack() {
-      const items = useToasts()
-      if (!items.length) return null
-      return h('div', {
-        style: {
-          position: 'fixed', right: '18px', bottom: '18px', zIndex: 2147483000,
-          width: 'min(360px, calc(100vw - 32px))', display: 'flex', flexDirection: 'column',
-          gap: '10px', pointerEvents: 'none',
-        },
-      }, items.map((item) => h(ToastCard, { key: item.id, item })))
     }
 
     function Button(props) {
@@ -385,16 +334,32 @@ window.__ModuleLoader__.load({
       const ready = Boolean(state && state.status === 'ready' && state.value)
       const value = ready ? state.value : null
       const persistedVolume = ready ? Math.max(0, Math.min(100, Number(value.volume) || 0)) : 0
+      const persistedTimings = readTimings(value)
+      const timingSignature = TIMING_KEYS.map((key) => persistedTimings[key]).join('|')
       const [draftVolume, setDraftVolume] = React.useState(persistedVolume)
+      const [timingDrafts, setTimingDrafts] = React.useState(() => {
+        const initial = {}
+        for (const key of TIMING_KEYS) initial[key] = String(persistedTimings[key])
+        return initial
+      })
       const draftRef = React.useRef(persistedVolume)
       const persistedRef = React.useRef(persistedVolume)
+      const timingRef = React.useRef(timingDrafts)
       draftRef.current = draftVolume
       persistedRef.current = persistedVolume
+      timingRef.current = timingDrafts
 
       React.useEffect(() => {
         setDraftVolume(persistedVolume)
         draftRef.current = persistedVolume
       }, [persistedVolume])
+
+      React.useEffect(() => {
+        const next = {}
+        for (const key of TIMING_KEYS) next[key] = String(persistedTimings[key])
+        setTimingDrafts(next)
+        timingRef.current = next
+      }, [timingSignature])
 
       React.useEffect(() => () => stopPreview(), [])
 
@@ -405,15 +370,27 @@ window.__ModuleLoader__.load({
           form.mutate([{ op: 'set', path: ['volume'], value: next }])
         }
       }
+      const commitTiming = (key) => {
+        if (!ready) return
+        const cleaned = readTimings(timingRef.current)[key]
+        const updated = { ...timingRef.current, [key]: String(cleaned) }
+        setTimingDrafts(updated)
+        timingRef.current = updated
+        if (cleaned !== persistedTimings[key]) {
+          form.mutate([{ op: 'set', path: [key], value: cleaned }])
+        }
+      }
       const triggerTest = (kind) => {
-        if (typeof runEffectTest === 'function') runEffectTest(kind, draftVolume)
-        else previewSound(kind, draftVolume)
+        const timings = readTimings(timingRef.current)
+        if (typeof runEffectTest === 'function') runEffectTest(kind, draftVolume, timings)
+        else previewSound(kind, draftVolume, timings)
       }
 
       if (props.view !== 'page') return null
       if (!ready) {
         return h('p', { style: { margin: 0, fontSize: '13px', color: 'var(--dsw-alias-label-secondary)' } }, STR.loading)
       }
+      const draftTimings = readTimings(timingDrafts)
 
       return h('div', { style: { display: 'flex', flexDirection: 'column', maxWidth: '720px' } }, [
         h('p', { key: 'intro', style: { margin: 0, fontSize: '13px', lineHeight: '22px', color: 'var(--dsw-alias-label-secondary)' } }, STR.intro),
@@ -443,13 +420,35 @@ window.__ModuleLoader__.load({
           }),
           h('span', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)', minWidth: '38px', textAlign: 'right' } }, `${draftVolume}%`),
         ])),
+        h(Section, { key: 'timing', title: STR.timing }, h('div', { style: { display: 'flex', flexDirection: 'column' } }, [
+          h('div', { key: 'hint', style: { padding: '4px 2px 2px', fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' } }, STR.timingHint),
+          ...TIMING_KEYS.map((key, index) => h(Row, {
+            key, title: STR[key], last: index === TIMING_KEYS.length - 1,
+          }, h('input', {
+            type: 'number', min: TIMING_SPEC[key].min, max: TIMING_SPEC[key].max, step: TIMING_SPEC[key].step,
+            value: timingDrafts[key], 'aria-label': STR[key],
+            onChange: (event) => {
+              const next = { ...timingRef.current, [key]: event.target.value }
+              timingRef.current = next
+              setTimingDrafts(next)
+            },
+            onBlur: () => commitTiming(key),
+            onKeyDown: (event) => { if (event.key === 'Enter') event.currentTarget.blur() },
+            style: {
+              flex: 'none', width: '96px', boxSizing: 'border-box', font: 'inherit', fontSize: '13px',
+              lineHeight: '20px', color: 'var(--dsw-alias-label-primary)', background: 'var(--dsw-alias-bg-layer-1)',
+              border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '8px', padding: '6px 10px',
+              outline: 'none',
+            },
+          }))),
+        ])),
         h(Section, { key: 'previews', title: STR.previews }, h('div', { style: { display: 'flex', flexDirection: 'column' } }, [
           h('div', { key: 'hint', style: { padding: '4px 2px 2px', fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' } }, STR.testHint),
-          h(Row, { key: 'waiting', title: STR.waiting, description: STR.waitHint },
+          h(Row, { key: 'waiting', title: STR.waiting, description: describePattern('waiting', draftTimings) },
             h(Button, { onClick: () => triggerTest('waiting') }, STR.play)),
-          h(Row, { key: 'completed', title: STR.completed, description: STR.doneHint },
+          h(Row, { key: 'completed', title: STR.completed, description: describePattern('completed', draftTimings) },
             h(Button, { onClick: () => triggerTest('completed') }, STR.play)),
-          h(Row, { key: 'interrupted', title: STR.interrupted, description: STR.interruptedHint, last: true },
+          h(Row, { key: 'interrupted', title: STR.interrupted, description: describePattern('interrupted', draftTimings), last: true },
             h(Button, { onClick: () => triggerTest('interrupted') }, STR.play)),
         ])),
         h('p', { key: 'notes', style: { margin: '22px 0 0', fontSize: '12px', lineHeight: '19px', color: 'var(--dsw-alias-label-secondary)' } }, STR.notes),
@@ -471,7 +470,6 @@ window.__ModuleLoader__.load({
         }
 
         const dismissAllPopups = () => {
-          store.clear()
           for (const id of [...systemNotes.keys()]) closeSystemNote(id)
         }
 
@@ -494,7 +492,7 @@ window.__ModuleLoader__.load({
               note.onclose = () => systemNotes.delete(message.id)
               note.onerror = () => systemNotes.delete(message.id)
             } catch {
-              // The in-page DSH card remains available if the OS notification is refused.
+              // Permission or platform constraints can suppress Windows notifications.
             }
           }
           if (Notification.permission === 'granted') {
@@ -512,27 +510,24 @@ window.__ModuleLoader__.load({
         const handleEvent = (message) => {
           if (disposed || !message || typeof message !== 'object') return
           if (message.type === 'notify') {
-            enqueueSound(message.kind, message.id, message.volume)
+            enqueueSound(message.kind, message.id, message.volume, message.timings)
             if (document.hasFocus()) return
             if (message.popup === false) return
-            store.add({ id: message.id, kind: message.kind, summary: String(message.summary || '') })
             showSystemNote(message)
           } else if (message.type === 'resolveWaiting') {
             cancelWaitingSound(message.id)
-            store.remove(message.id)
             closeSystemNote(message.id)
           }
         }
 
-        const runTest = (kind, volume) => {
+        const runTest = (kind, volume, timings) => {
           if (disposed || !['waiting', 'completed', 'interrupted'].includes(kind)) return
-          previewSound(kind, volume)
+          previewSound(kind, volume, timings)
           const message = {
             id: `test-${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
             kind,
             summary: STR['test_' + kind] || '',
           }
-          store.add({ id: message.id, kind: message.kind, summary: message.summary })
           showSystemNote(message)
         }
         runEffectTest = runTest
@@ -582,10 +577,6 @@ window.__ModuleLoader__.load({
       ctx.effect(() => ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
         name: 'plugins.row.config', key: ROW_KEY, label: () => 'DSH Notify',
       }, NotifyConfig)))
-
-      ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-        name: 'shell.overlay', id: 'dsh-notify.toasts', order: 80,
-      }, ToastStack)))
     }
 
     return { inject: ['slots'], apply }

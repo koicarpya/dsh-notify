@@ -23,10 +23,27 @@ function readValue(input) {
 function normalizeConfig(raw) {
   const input = raw && typeof raw === 'object' ? raw : {}
   const volume = Number(readValue(input.volume))
+  const timing = (key) => readValue(input[key])
+  const clampNumber = (value, fallback, min, max, integer = false) => {
+    const number = Number(value)
+    if (!Number.isFinite(number)) return fallback
+    const clamped = Math.min(max, Math.max(min, number))
+    return integer ? Math.round(clamped) : clamped
+  }
   return {
     enabled: readValue(input.enabled) !== false,
     volume: Number.isFinite(volume) ? Math.min(100, Math.max(0, volume)) : 80,
     popup: readValue(input.popup) !== false,
+    timings: {
+      waitInterval: clampNumber(timing('waitInterval'), 3, 0.5, 60),
+      waitCount: clampNumber(timing('waitCount'), 3, 1, 20, true),
+      doneInterval: clampNumber(timing('doneInterval'), 3, 1, 60),
+      doneCount: clampNumber(timing('doneCount'), 1, 1, 20, true),
+      burstBeats: clampNumber(timing('burstBeats'), 3, 1, 20, true),
+      burstSeconds: clampNumber(timing('burstSeconds'), 1, 0.2, 10),
+      burstGap: clampNumber(timing('burstGap'), 5, 0, 60),
+      burstGroups: clampNumber(timing('burstGroups'), 3, 1, 20, true),
+    },
   }
 }
 
@@ -36,9 +53,17 @@ function textField(value) {
 }
 
 export const Config = z.object({
-  enabled: z.boolean().default(true).description('启用提醒（三种提示音与后台提示卡）').volatile(),
+  enabled: z.boolean().default(true).description('启用提醒（三种提示音与 Windows 系统通知）').volatile(),
   volume: z.number().min(0).max(100).step(5).default(80).description('提示音音量，0 为静音').volatile(),
-  popup: z.boolean().default(true).description('当 DSH 不在前台时显示提示卡与系统通知').volatile(),
+  popup: z.boolean().default(true).description('当 DSH 不在前台时发送 Windows 系统通知').volatile(),
+  waitInterval: z.number().min(0.5).max(60).default(3).description('等待处理的提醒间隔（秒）').volatile(),
+  waitCount: z.number().min(1).max(20).default(3).description('等待处理的最多提醒次数').volatile(),
+  doneInterval: z.number().min(1).max(60).default(3).description('任务完成的重复间隔（秒，次数大于 1 时生效）').volatile(),
+  doneCount: z.number().min(1).max(20).default(1).description('任务完成的提醒次数').volatile(),
+  burstBeats: z.number().min(1).max(20).default(3).description('任务中断每组响铃次数').volatile(),
+  burstSeconds: z.number().min(0.2).max(10).default(1).description('任务中断每组的总时长（秒）').volatile(),
+  burstGap: z.number().min(0).max(60).default(5).description('任务中断组与组之间的空档（秒）').volatile(),
+  burstGroups: z.number().min(1).max(20).default(3).description('任务中断的组数').volatile(),
 })
 
 export function apply(ctx, initialConfig) {
@@ -117,6 +142,7 @@ export function apply(ctx, initialConfig) {
         summary,
         volume: Math.round(config.volume),
         popup: config.popup,
+        timings: config.timings,
         at: Date.now(),
       })
       debug(`notify ${record.kind} ${record.id} waiters=${waiters.size}`)
