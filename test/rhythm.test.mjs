@@ -8,7 +8,7 @@ function loadClient(language = 'zh-CN') {
   const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
     .replace(
       'return { inject: [\'slots\', \'configForms\'], apply }',
-      'return { inject: [\'slots\', \'configForms\'], apply, __test: { readTimings, rhythmSummary, timingErrors, addPattern, RHYTHM_ROWS, BUNDLE_NAME, ENTRY_ID } }',
+      'return { inject: [\'slots\', \'configForms\'], apply, __test: { readTimings, rhythmSummary, timingErrors, addPattern, RHYTHM_ROWS, BUNDLE_NAME, ENTRY_ID, OUTPUT_GAIN, LIMITER_SETTINGS, createAudioOutput } }',
     )
   let definition
   const sandbox = {
@@ -38,6 +38,89 @@ function capture(kind, timings) {
   loadClient().addPattern(ctx, nodes, kind, 100, 10, timings)
   return { nodes, starts }
 }
+
+function createAudioRig(client) {
+  const gains = []
+  const peaks = []
+  const ctx = {
+    destination: { name: 'destination' },
+    createGain() {
+      const node = {
+        gain: {
+          value: 0,
+          setValueAtTime() {},
+          exponentialRampToValueAtTime(value) { peaks.push(value) },
+        },
+        connect(target) { this.connectedTo = target },
+      }
+      gains.push(node)
+      return node
+    },
+    createDynamicsCompressor() {
+      return {
+        threshold: { value: 10 },
+        knee: { value: 10 },
+        ratio: { value: 1 },
+        attack: { value: 1 },
+        release: { value: 1 },
+        connect(target) { this.connectedTo = target },
+      }
+    },
+    createOscillator() {
+      return {
+        frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        connect(target) { this.connectedTo = target },
+        start() {},
+        stop() {},
+      }
+    },
+  }
+  const output = client.createAudioOutput(ctx)
+  return { ctx, output, gains, peaks }
+}
+
+test('audio output calibrates the master gain and guards it with a shared limiter', () => {
+  const client = loadClient()
+  const { ctx, output, gains } = createAudioRig(client)
+  assert.equal(client.OUTPUT_GAIN, 4.5)
+  assert.equal(output.input, gains[0])
+  assert.equal(output.input.gain.value, client.OUTPUT_GAIN)
+  assert.equal(output.input.connectedTo, output.limiter)
+  assert.equal(output.limiter.connectedTo, ctx.destination)
+  for (const [key, value] of Object.entries(client.LIMITER_SETTINGS)) {
+    assert.equal(output.limiter[key].value, value)
+  }
+  assert.ok(client.LIMITER_SETTINGS.threshold < 0)
+  assert.ok(client.LIMITER_SETTINGS.ratio >= 12)
+  assert.ok(client.LIMITER_SETTINGS.attack < 0.01)
+})
+
+test('all three cues use the calibrated output bus and volume zero stays silent', () => {
+  const client = loadClient()
+  const rig = createAudioRig(client)
+  const timings = { waitExtraGroups: 0, doneExtraGroups: 0, interruptedExtraGroups: 0 }
+  for (const kind of ['waiting', 'completed', 'interrupted']) {
+    const nodes = []
+    const offset = rig.gains.length
+    client.addPattern(rig.ctx, nodes, kind, 100, 10, timings, rig.output.input)
+    assert.ok(nodes.length > 0)
+    assert.ok(rig.gains.slice(offset).every((gain) => gain.connectedTo === rig.output.input))
+  }
+  const loudestPeak = Math.max(...rig.peaks)
+  assert.ok(loudestPeak * client.OUTPUT_GAIN > 0.5)
+
+  const levels = []
+  for (const volume of [0, 25, 50, 100]) {
+    const nodes = []
+    const start = rig.peaks.length
+    client.addPattern(rig.ctx, nodes, 'waiting', volume, 10, timings, rig.output.input)
+    const added = rig.peaks.slice(start)
+    levels.push(added.length ? Math.max(...added) : 0)
+    assert.equal(nodes.length, volume === 0 ? 0 : 2)
+  }
+  assert.deepEqual(levels, [...levels].sort((a, b) => a - b))
+  assert.ok(levels[1] > 0 && levels[1] < levels[2] && levels[2] < levels[3])
+})
 
 test('default rhythm uses the three confirmed parameter sets', () => {
   const defaults = normalizeConfig({})

@@ -231,7 +231,15 @@ window.__ModuleLoader__.load({
     // Every state uses the same repeat rule: play its one-shot cue at a
     // per-second rate inside one-second groups, then repeat the groups.
     // ---------------------------------------------------------------------
+    // The original oscillator peaks were about -19 to -14 dBFS. Apply the
+    // calibrated master gain once, then guard overlapping cues with a shared
+    // limiter so the louder output stays clean instead of clipping.
+    const OUTPUT_GAIN = 4.5
+    const LIMITER_SETTINGS = Object.freeze({
+      threshold: -1.5, knee: 0, ratio: 20, attack: 0.003, release: 0.15,
+    })
     let audioCtx = null
+    let audioOutput = null
     let currentJob = null
     const soundQueue = []
     let previewNodes = []
@@ -240,11 +248,25 @@ window.__ModuleLoader__.load({
     const previewListeners = new Set()
     let runEffectTest = null
 
+    function createAudioOutput(ctx) {
+      const input = ctx.createGain()
+      input.gain.value = OUTPUT_GAIN
+      const limiter = ctx.createDynamicsCompressor()
+      for (const [key, value] of Object.entries(LIMITER_SETTINGS)) limiter[key].value = value
+      input.connect(limiter)
+      limiter.connect(ctx.destination)
+      return { input, limiter }
+    }
+
     function ensureAudio() {
       const AudioCtor = window.AudioContext || window.webkitAudioContext
       if (!AudioCtor) return null
       try {
-        if (!audioCtx) audioCtx = new AudioCtor()
+        if (!audioCtx) {
+          const next = new AudioCtor()
+          audioOutput = createAudioOutput(next)
+          audioCtx = next
+        }
         if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {})
         return audioCtx
       } catch {
@@ -252,7 +274,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function pushTone(ctx, nodes, when, frequency, duration, type, peak, endFrequency) {
+    function pushTone(ctx, nodes, when, frequency, duration, type, peak, endFrequency, destination) {
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
       osc.type = type
@@ -262,7 +284,7 @@ window.__ModuleLoader__.load({
       gain.gain.exponentialRampToValueAtTime(Math.max(0.0003, peak), when + 0.012)
       gain.gain.exponentialRampToValueAtTime(0.0001, when + duration)
       osc.connect(gain)
-      gain.connect(ctx.destination)
+      gain.connect(destination || ctx.destination)
       osc.start(when)
       osc.stop(when + duration + 0.03)
       nodes.push(osc)
@@ -277,20 +299,20 @@ window.__ModuleLoader__.load({
 
     // One complete, single-shot cue for the state. Repeating it is handled
     // only by the shared group scheduler below.
-    function addOneShot(ctx, nodes, kind, volume, at) {
+    function addOneShot(ctx, nodes, kind, volume, at, destination) {
       if (kind === 'waiting') {
-        pushTone(ctx, nodes, at, 1046.5, 0.2, 'sine', 0.11 * volume)
-        pushTone(ctx, nodes, at + 0.17, 783.99, 0.38, 'sine', 0.1 * volume)
+        pushTone(ctx, nodes, at, 1046.5, 0.2, 'sine', 0.11 * volume, undefined, destination)
+        pushTone(ctx, nodes, at + 0.17, 783.99, 0.38, 'sine', 0.1 * volume, undefined, destination)
       } else if (kind === 'completed') {
         for (const [offset, frequency, duration] of COMPLETED_MELODY) {
-          pushTone(ctx, nodes, at + offset, frequency, duration, 'triangle', 0.13 * volume)
+          pushTone(ctx, nodes, at + offset, frequency, duration, 'triangle', 0.13 * volume, undefined, destination)
         }
       } else if (kind === 'interrupted') {
-        pushTone(ctx, nodes, at, 196, 0.17, 'sawtooth', 0.19 * volume, 150)
+        pushTone(ctx, nodes, at, 196, 0.17, 'sawtooth', 0.19 * volume, 150, destination)
       }
     }
 
-    function addPattern(ctx, nodes, kind, volume, start, timings) {
+    function addPattern(ctx, nodes, kind, volume, start, timings, destination) {
       const v = Math.max(0, Math.min(100, Number(volume) || 0)) / 100
       if (!(v > 0)) return
       const row = RHYTHM_ROWS.find((entry) => entry.kind === kind)
@@ -301,7 +323,7 @@ window.__ModuleLoader__.load({
       for (let group = 0; group < groups; group += 1) {
         const groupStart = start + group * t[row.intervalKey]
         for (let n = 0; n < rate; n += 1) {
-          addOneShot(ctx, nodes, kind, v, groupStart + n / rate)
+          addOneShot(ctx, nodes, kind, v, groupStart + n / rate, destination)
         }
       }
     }
@@ -319,7 +341,7 @@ window.__ModuleLoader__.load({
           return
         }
         job.nodes = []
-        addPattern(ctx, job.nodes, job.kind, job.volume, ctx.currentTime + 0.04, job.timings)
+        addPattern(ctx, job.nodes, job.kind, job.volume, ctx.currentTime + 0.04, job.timings, audioOutput.input)
         if (!job.nodes.length) continue
         currentJob = job
         const last = job.nodes[job.nodes.length - 1]
@@ -395,7 +417,7 @@ window.__ModuleLoader__.load({
       const ctx = ensureAudio()
       if (!ctx) return
       const generation = previewGeneration
-      addPattern(ctx, previewNodes, kind, volume, ctx.currentTime + 0.04, timings)
+      addPattern(ctx, previewNodes, kind, volume, ctx.currentTime + 0.04, timings, audioOutput.input)
       if (!previewNodes.length) return
       previewKind = kind
       const last = previewNodes[previewNodes.length - 1]
@@ -426,6 +448,7 @@ window.__ModuleLoader__.load({
       if (audioCtx) {
         try { audioCtx.close() } catch {}
         audioCtx = null
+        audioOutput = null
       }
     }
 
