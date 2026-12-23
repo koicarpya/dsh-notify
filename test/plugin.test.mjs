@@ -7,6 +7,17 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (file) => readFileSync(resolve(root, file), 'utf8')
 
+test('README embeds the packaged settings screenshot', () => {
+  const manifest = JSON.parse(read('package.json'))
+  assert.ok(manifest.files.includes('docs'))
+  const match = read('README.md').match(/^!\[[^\]]+\]\((docs\/screenshot-settings\.png)\)$/m)
+  assert.ok(match)
+  const png = readFileSync(resolve(root, match[1]))
+  assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
+  assert.equal(png.readUInt32BE(16), 1577)
+  assert.equal(png.readUInt32BE(20), 1033)
+})
+
 test('plugin metadata restores a concise localized introduction', () => {
   const manifest = JSON.parse(read('package.json'))
   assert.equal(manifest.name, '@koicarpya/dsh-notify')
