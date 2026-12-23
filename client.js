@@ -1,10 +1,10 @@
 /* DSH Notify: Windows system notifications, three sound patterns and settings. */
 window.__ModuleLoader__.load({
-  id: 'dsh-notify-win32',
+  id: '@koicarpya/dsh-notify',
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const BUNDLE_NAME = 'dsh-notify-win32'
+    const BUNDLE_NAME = '@koicarpya/dsh-notify'
     const ENTRY_ID = 'dsh-notify'
     const EVENT_ROUTE = '/__dsh-notify/events'
     const zh = String(navigator.language || '').toLowerCase().startsWith('zh')
