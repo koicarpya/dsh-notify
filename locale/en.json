@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "DSH Notify",
-    "description": "Three-state reminders for DeepSeek Harness Desktop on Windows: waiting for input, task completed, and task interrupted. Each state has a distinct sound pattern and a DSH-rendered reminder card. Adjust volume and previews on this plugin's page."
+    "description": "A Windows desktop reminder plugin for DeepSeek Harness: distinct sounds and DSH-style cards for waiting, completion, and interruption. After installing, open DSH Notify → Configure → Test effects and click Test to hear the sound and preview the card."
   }
 }

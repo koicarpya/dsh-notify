@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "DSH Notify",
-    "description": "DeepSeek Harness 桌面端（Windows）的三态任务提醒：等待处理、任务完成、任务中断。三种状态使用不同提示音，并在 DSH 不在前台时显示 DSH 风格的提示卡。可在本插件配置页调整音量与试听。"
+    "description": "DeepSeek Harness 桌面端（Windows）三态提醒插件：等待处理、任务完成、任务中断各有不同的提示音，并配有 DSH 风格的提示卡。安装后，在「插件管理 → DSH Notify → 配置」的「测试效果」里点击「测试」，即可试听对应的提示音并预览提示卡。"
   }
 }

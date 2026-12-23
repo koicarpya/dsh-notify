@@ -16,14 +16,20 @@ window.__ModuleLoader__.load({
       title: 'DSH Notify',
       intro: '三种状态，三种节奏。提醒音在前台和后台都会播放。',
       enabled: '启用提醒',
-      enabledHint: '关闭后不再播放提醒声音，也不再生成提示卡。',
+      enabledHint: '总开关。关闭后不响铃，也不显示提示卡。',
+      popup: '显示弹窗',
+      popupHint: '关闭后不再显示提示卡与系统通知；提示音仍然播放。',
       volume: '音量',
-      previews: '试听',
+      previews: '测试效果',
+      testHint: '点击即可试听提示音并预览提示卡；测试时即使 DSH 在前台也会显示。',
       waitHint: '下行双音 · 每 3 秒 1 次，最多 3 次',
       doneHint: '上行琶音 · 仅 1 次',
       interruptedHint: '低沉急促警示音 · 1 秒 3 声，空 5 秒，共 3 组',
-      play: '试听',
-      notes: '提示卡由 DSH 界面直接渲染；仅当状态触发时 DSH 不在前台才显示，切回前台或手动关闭后消失。',
+      play: '测试',
+      test_waiting: '测试提醒：任务正在等待你处理。',
+      test_completed: '测试提醒：任务已经完成。',
+      test_interrupted: '测试提醒：任务被中断了。',
+      notes: '测试只预览效果，不会影响正在运行的任务。',
       loading: '正在读取设置…',
     } : {
       waiting: 'Waiting for you',
@@ -33,14 +39,20 @@ window.__ModuleLoader__.load({
       title: 'DSH Notify',
       intro: 'Three states, three rhythms. Cues play in front or in the background.',
       enabled: 'Enable reminders',
-      enabledHint: 'When off, cues stop and no card is created.',
+      enabledHint: 'Master switch. When off, no sound or cards.',
+      popup: 'Show popup',
+      popupHint: 'When off, reminder cards and system notifications are hidden; sounds still play.',
       volume: 'Volume',
-      previews: 'Previews',
+      previews: 'Test effects',
+      testHint: 'Plays the sound and previews the card; even while DSH is in front.',
       waitHint: 'Descending chime · every 3 seconds, up to 3 times',
       doneHint: 'Rising arpeggio · plays once',
       interruptedHint: 'Low urgent buzzer · 3 beats in 1 s, 5 s pause, 3 groups',
-      play: 'Preview',
-      notes: 'Cards are rendered by DSH itself. They appear only when a state triggers while DSH is not in front, and close when you return or dismiss them.',
+      play: 'Test',
+      test_waiting: 'Test reminder: the task is waiting for you.',
+      test_completed: 'Test reminder: the task is complete.',
+      test_interrupted: 'Test reminder: the task was interrupted.',
+      notes: 'Tests only preview the effect and never touch a running task.',
       loading: 'Loading settings…',
     }
 
@@ -100,6 +112,7 @@ window.__ModuleLoader__.load({
     let currentJob = null
     const soundQueue = []
     let previewNodes = []
+    let runEffectTest = null
 
     function ensureAudio() {
       const AudioCtor = window.AudioContext || window.webkitAudioContext
@@ -392,6 +405,10 @@ window.__ModuleLoader__.load({
           form.mutate([{ op: 'set', path: ['volume'], value: next }])
         }
       }
+      const triggerTest = (kind) => {
+        if (typeof runEffectTest === 'function') runEffectTest(kind, draftVolume)
+        else previewSound(kind, draftVolume)
+      }
 
       if (props.view !== 'page') return null
       if (!ready) {
@@ -400,13 +417,22 @@ window.__ModuleLoader__.load({
 
       return h('div', { style: { display: 'flex', flexDirection: 'column', maxWidth: '720px' } }, [
         h('p', { key: 'intro', style: { margin: 0, fontSize: '13px', lineHeight: '22px', color: 'var(--dsw-alias-label-secondary)' } }, STR.intro),
-        h(Section, { key: 'switch', title: 'DSH Notify' }, h(Row, {
-          title: STR.enabled, description: STR.enabledHint, last: true,
-        }, h('input', {
-          type: 'checkbox', checked: value.enabled !== false, 'aria-label': STR.enabled,
-          onChange: (event) => form.mutate([{ op: 'set', path: ['enabled'], value: event.target.checked }]),
-          style: { width: '18px', height: '18px', accentColor: 'var(--dsw-alias-brand-primary)' },
-        }))),
+        h(Section, { key: 'switch', title: 'DSH Notify' }, [
+          h(Row, {
+            key: 'enabled', title: STR.enabled, description: STR.enabledHint, last: false,
+          }, h('input', {
+            type: 'checkbox', checked: value.enabled !== false, 'aria-label': STR.enabled,
+            onChange: (event) => form.mutate([{ op: 'set', path: ['enabled'], value: event.target.checked }]),
+            style: { width: '18px', height: '18px', accentColor: 'var(--dsw-alias-brand-primary)' },
+          })),
+          h(Row, {
+            key: 'popup', title: STR.popup, description: STR.popupHint, last: true,
+          }, h('input', {
+            type: 'checkbox', checked: value.popup !== false, 'aria-label': STR.popup,
+            onChange: (event) => form.mutate([{ op: 'set', path: ['popup'], value: event.target.checked }]),
+            style: { width: '18px', height: '18px', accentColor: 'var(--dsw-alias-brand-primary)' },
+          })),
+        ]),
         h(Section, { key: 'volume', title: STR.volume }, h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 2px' } }, [
           h('input', {
             type: 'range', min: 0, max: 100, step: 5, value: draftVolume, 'aria-label': STR.volume,
@@ -418,12 +444,13 @@ window.__ModuleLoader__.load({
           h('span', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)', minWidth: '38px', textAlign: 'right' } }, `${draftVolume}%`),
         ])),
         h(Section, { key: 'previews', title: STR.previews }, h('div', { style: { display: 'flex', flexDirection: 'column' } }, [
+          h('div', { key: 'hint', style: { padding: '4px 2px 2px', fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' } }, STR.testHint),
           h(Row, { key: 'waiting', title: STR.waiting, description: STR.waitHint },
-            h(Button, { onClick: () => previewSound('waiting', draftVolume) }, STR.play)),
+            h(Button, { onClick: () => triggerTest('waiting') }, STR.play)),
           h(Row, { key: 'completed', title: STR.completed, description: STR.doneHint },
-            h(Button, { onClick: () => previewSound('completed', draftVolume) }, STR.play)),
+            h(Button, { onClick: () => triggerTest('completed') }, STR.play)),
           h(Row, { key: 'interrupted', title: STR.interrupted, description: STR.interruptedHint, last: true },
-            h(Button, { onClick: () => previewSound('interrupted', draftVolume) }, STR.play)),
+            h(Button, { onClick: () => triggerTest('interrupted') }, STR.play)),
         ])),
         h('p', { key: 'notes', style: { margin: '22px 0 0', fontSize: '12px', lineHeight: '19px', color: 'var(--dsw-alias-label-secondary)' } }, STR.notes),
       ])
@@ -487,6 +514,7 @@ window.__ModuleLoader__.load({
           if (message.type === 'notify') {
             enqueueSound(message.kind, message.id, message.volume)
             if (document.hasFocus()) return
+            if (message.popup === false) return
             store.add({ id: message.id, kind: message.kind, summary: String(message.summary || '') })
             showSystemNote(message)
           } else if (message.type === 'resolveWaiting') {
@@ -495,6 +523,19 @@ window.__ModuleLoader__.load({
             closeSystemNote(message.id)
           }
         }
+
+        const runTest = (kind, volume) => {
+          if (disposed || !['waiting', 'completed', 'interrupted'].includes(kind)) return
+          previewSound(kind, volume)
+          const message = {
+            id: `test-${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+            kind,
+            summary: STR['test_' + kind] || '',
+          }
+          store.add({ id: message.id, kind: message.kind, summary: message.summary })
+          showSystemNote(message)
+        }
+        runEffectTest = runTest
 
         const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
         const readEvents = async () => {
@@ -528,6 +569,7 @@ window.__ModuleLoader__.load({
 
         return () => {
           disposed = true
+          if (runEffectTest === runTest) runEffectTest = null
           window.removeEventListener('focus', onFocus)
           if (controller) {
             try { controller.abort() } catch {}

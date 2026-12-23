@@ -26,6 +26,7 @@ function normalizeConfig(raw) {
   return {
     enabled: readValue(input.enabled) !== false,
     volume: Number.isFinite(volume) ? Math.min(100, Math.max(0, volume)) : 80,
+    popup: readValue(input.popup) !== false,
   }
 }
 
@@ -37,6 +38,7 @@ function textField(value) {
 export const Config = z.object({
   enabled: z.boolean().default(true).description('启用提醒（三种提示音与后台提示卡）').volatile(),
   volume: z.number().min(0).max(100).step(5).default(80).description('提示音音量，0 为静音').volatile(),
+  popup: z.boolean().default(true).description('当 DSH 不在前台时显示提示卡与系统通知').volatile(),
 })
 
 export function apply(ctx, initialConfig) {
@@ -114,6 +116,7 @@ export function apply(ctx, initialConfig) {
         kind: record.kind,
         summary,
         volume: Math.round(config.volume),
+        popup: config.popup,
         at: Date.now(),
       })
       debug(`notify ${record.kind} ${record.id} waiters=${waiters.size}`)
