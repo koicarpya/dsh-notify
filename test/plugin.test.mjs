@@ -71,3 +71,21 @@ test('README uses the confirmed user-oriented interruption wording', () => {
   assert.match(readme, /任务中断报错、达到输出上限、被阻止，或被外部取消等非正常结束时触发。/)
   assert.doesNotMatch(readme, /你|任务最终/)
 })
+
+test('README keeps only current installation copy and drops retired descriptions', () => {
+  const readme = read('README.md')
+  assert.match(readme, /^## 安装$/m)
+  assert.doesNotMatch(readme, /^## 安装与试用$/m)
+  assert.match(readme, /^3\. 安装完成后，打开 DSH Notify 的插件详情页进行配置。$/m)
+  for (const retired of [
+    '真实提醒的正文由当前会话上下文概括',
+    '插件详情页：可直接设置 Windows 系统通知',
+    '无需克隆仓库，也无需手动执行',
+    '无需再点「配置」',
+    '## 更新',
+    '公共 npm 上的 `dsh-notify` 已被另一插件占用',
+    '从 Git 地址安装的第三方插件不参与官方版本检查',
+  ]) {
+    assert.equal(readme.includes(retired), false, `retired copy remains: ${retired}`)
+  }
+})
