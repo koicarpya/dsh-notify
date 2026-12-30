@@ -1156,12 +1156,9 @@ window.__ModuleLoader__.load({
         ready && typeof value[row.soundKey] === 'string' ? value[row.soundKey] : '',
       ]))
       const persistedVoice = ready ? value.voice === true : false
-      const savedSignature = [
-        persistedPopup ? '1' : '0',
-        persistedVolume,
+      const timingSignature = [
         ...TIMING_KEYS.map((key) => persistedTimings[key]),
         ...RHYTHM_ROWS.map((row) => persistedSounds[row.soundKey]),
-        persistedVoice ? '1' : '0',
       ].join('|')
       const [draftPopup, setDraftPopup] = React.useState(persistedPopup)
       const [draftVolume, setDraftVolume] = React.useState(persistedVolume)
@@ -1178,17 +1175,29 @@ window.__ModuleLoader__.load({
       const [soundMessage, setSoundMessage] = React.useState({ kind: null, text: '' })
       const [uploading, setUploading] = React.useState(false)
       const [voiceStatus, setVoiceStatus] = React.useState(null)
+      const [topError, setTopError] = React.useState(false)
+      const topQueueRef = React.useRef(Promise.resolve())
+      const topPendingRef = React.useRef(0)
+      const volumeTimerRef = React.useRef(null)
 
       React.useEffect(() => {
         const next = {}
         for (const key of TIMING_KEYS) next[key] = String(persistedTimings[key])
-        setDraftPopup(persistedPopup)
-        setDraftVolume(persistedVolume)
         setTimingDrafts(next)
         setSoundDrafts(persistedSounds)
-        setDraftVoice(persistedVoice)
         setSaveStatus((current) => current === 'saved' ? 'saved' : 'idle')
-      }, [savedSignature])
+      }, [timingSignature])
+
+      React.useEffect(() => {
+        if (!ready || topPendingRef.current > 0 || volumeTimerRef.current !== null) return
+        setDraftPopup(persistedPopup)
+        setDraftVolume(persistedVolume)
+        setDraftVoice(persistedVoice)
+      }, [ready, persistedPopup, persistedVolume, persistedVoice])
+
+      React.useEffect(() => () => {
+        if (volumeTimerRef.current !== null) clearTimeout(volumeTimerRef.current)
+      }, [])
 
       React.useEffect(() => {
         const unsubscribe = subscribePreview(setPreviewing)
@@ -1215,7 +1224,7 @@ window.__ModuleLoader__.load({
           cancelled = true
           clearInterval(timer)
         }
-      }, [savedSignature])
+      }, [timingSignature])
 
       React.useEffect(() => {
         let cancelled = false
@@ -1240,17 +1249,41 @@ window.__ModuleLoader__.load({
       const draftTimings = readTimings(timingDrafts)
       const errors = timingErrors(timingDrafts, draftTimings)
       const invalid = Object.keys(errors).length > 0
-      const dirty = draftPopup !== persistedPopup
-        || draftVolume !== persistedVolume
-        || TIMING_KEYS.some((key) => draftTimings[key] !== persistedTimings[key])
+      const dirty = TIMING_KEYS.some((key) => draftTimings[key] !== persistedTimings[key])
         || RHYTHM_ROWS.some((row) => soundDrafts[row.soundKey] !== persistedSounds[row.soundKey])
-        || draftVoice !== persistedVoice
       const busy = saveStatus === 'saving'
       const controlsDisabled = !writable || busy
 
+      const persistTop = (ops) => {
+        topPendingRef.current += 1
+        topQueueRef.current = topQueueRef.current.then(async () => {
+          try {
+            const snapshot = form.getSnapshot()
+            const accepted = await form.mutate(ops, snapshot.revision)
+            setTopError(!accepted)
+          } catch {
+            setTopError(true)
+          } finally {
+            topPendingRef.current -= 1
+          }
+        })
+      }
+      const persistPopup = (checked) => {
+        setDraftPopup(checked)
+        persistTop([{ op: 'set', path: ['popup'], value: checked }])
+      }
+      const persistVoice = (checked) => {
+        setDraftVoice(checked)
+        persistTop([{ op: 'set', path: ['voice'], value: checked }])
+      }
       const editVolume = (number) => {
-        setDraftVolume(Math.max(0, Math.min(100, Math.round(Number(number) || 0))))
-        setSaveStatus('idle')
+        const next = Math.max(0, Math.min(100, Math.round(Number(number) || 0)))
+        setDraftVolume(next)
+        if (volumeTimerRef.current !== null) clearTimeout(volumeTimerRef.current)
+        volumeTimerRef.current = setTimeout(() => {
+          volumeTimerRef.current = null
+          persistTop([{ op: 'set', path: ['volume'], value: next }])
+        }, 300)
       }
       const editTiming = (key, text) => {
         setTimingDrafts((current) => ({ ...current, [key]: text }))
@@ -1263,8 +1296,6 @@ window.__ModuleLoader__.load({
       const saveDraft = async () => {
         if (!writable || busy || invalid || !dirty) return
         const ops = []
-        if (draftPopup !== persistedPopup) ops.push({ op: 'set', path: ['popup'], value: draftPopup })
-        if (draftVolume !== persistedVolume) ops.push({ op: 'set', path: ['volume'], value: draftVolume })
         for (const key of TIMING_KEYS) {
           if (draftTimings[key] !== persistedTimings[key]) ops.push({ op: 'set', path: [key], value: draftTimings[key] })
         }
@@ -1273,7 +1304,6 @@ window.__ModuleLoader__.load({
             ops.push({ op: 'set', path: [row.soundKey], value: soundDrafts[row.soundKey] })
           }
         }
-        if (draftVoice !== persistedVoice) ops.push({ op: 'set', path: ['voice'], value: draftVoice })
         if (!ops.length) return
         setSaveStatus('saving')
         try {
@@ -1372,6 +1402,7 @@ window.__ModuleLoader__.load({
       else if (saveStatus === 'saved') statusText = STR.saved
       else if (dirty) statusText = STR.unsaved
       const saveDisabled = !writable || busy || invalid || !dirty
+      const showSave = writable && (dirty || invalid || busy || saveStatus === 'failed')
 
       let notificationNotice = ''
       if (notificationState.status === 'prompt') notificationNotice = STR.notificationsPrompt
@@ -1414,10 +1445,7 @@ window.__ModuleLoader__.load({
               checked: draftPopup,
               label: STR.popup,
               disabled: controlsDisabled,
-              onChange: (checked) => {
-                setDraftPopup(checked)
-                setSaveStatus('idle')
-              },
+              onChange: persistPopup,
             }),
           ]),
           h('div', { key: 'voice', className: 'dsh-notify-setting-row' }, [
@@ -1431,10 +1459,7 @@ window.__ModuleLoader__.load({
               checked: draftVoice,
               label: STR.voiceTitle,
               disabled: controlsDisabled,
-              onChange: (checked) => {
-                setDraftVoice(checked)
-                setSaveStatus('idle')
-              },
+              onChange: persistVoice,
             }),
           ]),
           h('div', { key: 'volume', className: 'dsh-notify-volume-row' }, [
@@ -1451,20 +1476,21 @@ window.__ModuleLoader__.load({
             h('div', { key: 'hint', className: 'dsh-notify-setting-desc' }, STR.volumeHint),
           ]),
         ]),
-        writable ? h('div', { key: 'toolbar', className: 'dsh-notify-toolbar' }, [
-          h('span', {
-            key: 'status', role: 'status', className: 'dsh-notify-toolbar-status',
-            'data-error': saveStatus === 'failed' ? 'true' : 'false',
-          }, statusText),
-          h(Button, {
-            key: 'save', className: 'dsh-notify-save', disabled: saveDisabled, onClick: saveDraft,
-          }, busy ? STR.saving : STR.save),
-        ]) : null,
+        topError ? h('div', { key: 'topError', className: 'dsh-notify-status', role: 'status' }, STR.saveFailed) : null,
         h('section', { key: 'timing', className: 'dsh-notify-section' }, [
           h('div', { key: 'head', className: 'dsh-notify-section-head' }, [
             h('h3', { key: 'title', className: 'dsh-notify-section-title' }, STR.timing),
             h('div', { key: 'desc', className: 'dsh-notify-section-desc' }, STR.soundHelp),
           ]),
+          showSave ? h('div', { key: 'toolbar', className: 'dsh-notify-toolbar' }, [
+            h('span', {
+              key: 'status', role: 'status', className: 'dsh-notify-toolbar-status',
+              'data-error': saveStatus === 'failed' ? 'true' : 'false',
+            }, statusText),
+            h(Button, {
+              key: 'save', className: 'dsh-notify-save', disabled: saveDisabled, onClick: saveDraft,
+            }, busy ? STR.saving : STR.save),
+          ]) : null,
           h('div', { key: 'rows', className: 'dsh-notify-rhythm' }, RHYTHM_ROWS.map((row) => {
             const errorText = timingErrorText(row, errors)
             const voiceOn = draftVoice && draftPopup
