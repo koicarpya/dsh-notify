@@ -220,10 +220,6 @@ test('asset routes upload, list, serve, validate, and delete sound files', async
   const gone = await invoke('GET', `/__dsh-notify/assets/${meta.id}`)
   assert.equal(gone.status, 404)
 
-  const icon = await invoke('GET', '/__dsh-notify/icon')
-  assert.equal(icon.status, 200)
-  assert.equal(icon.headers['Content-Type'], 'image/png')
-  assert.deepEqual([...icon.body.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
 })
 
 test('voice follows the system notification popup and speech reuses a single cached synthesis', async () => {

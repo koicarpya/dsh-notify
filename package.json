@@ -1,7 +1,7 @@
 {
   "name": "@koicarpya/dsh-notify",
   "version": "0.6.0-rc.2",
-  "description": "A cross-platform notification plugin for DeepSeek Harness Desktop and Web.",
+  "description": "A notification plugin for DeepSeek Harness Desktop and Web.",
   "license": "MIT",
   "author": "koicarpya",
   "repository": {
@@ -35,7 +35,6 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "icon-notify.png",
     "README.md",
     "LICENSE",
     "docs"

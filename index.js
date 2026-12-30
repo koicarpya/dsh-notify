@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync } from 'node:fs'
+import { appendFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import z from '@deepseek-ai/schemastery'
@@ -12,13 +12,8 @@ const EVENT_ROUTE = '/__dsh-notify/events'
 const ASSETS_ROUTE = '/__dsh-notify/assets'
 const SPEECH_ROUTE = '/__dsh-notify/speech'
 const SPEECH_STATUS_ROUTE = '/__dsh-notify/speech/status'
-const ICON_ROUTE = '/__dsh-notify/icon'
 const LOG_FILE = join(tmpdir(), 'dsh-notify-host.log')
 const SUMMARY_RETENTION_MS = 5 * 60 * 1000
-let notificationIcon = null
-try {
-  notificationIcon = readFileSync(new URL('./icon-notify.png', import.meta.url))
-} catch {}
 
 function debug(message) {
   try {
@@ -482,27 +477,6 @@ export function apply(ctx, initialConfig) {
     sendJson(res, 200, speechService.readStatus())
   }
 
-  const handleIcon = (req, res) => {
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
-      res.writeHead(405, { Allow: 'GET, HEAD' })
-      res.end()
-      return
-    }
-    if (!notificationIcon) {
-      res.writeHead(404)
-      res.end()
-      return
-    }
-    try {
-      res.writeHead(200, {
-        'Content-Type': 'image/png',
-        'Content-Length': String(notificationIcon.length),
-        'Cache-Control': 'public, max-age=86400',
-      })
-      res.end(req.method === 'HEAD' ? undefined : notificationIcon)
-    } catch {}
-  }
-
   const handleSpeech = async (req, res) => {
     if (req.method !== 'POST') {
       res.writeHead(405, { Allow: 'POST' })
@@ -612,7 +586,6 @@ export function apply(ctx, initialConfig) {
         webCtx.webServer.register({ kind: 'prefix', path: ASSETS_ROUTE, handler: handleAssets }),
         webCtx.webServer.register({ kind: 'exact', path: SPEECH_STATUS_ROUTE, handler: handleSpeechStatus }),
         webCtx.webServer.register({ kind: 'exact', path: SPEECH_ROUTE, handler: handleSpeech }),
-        webCtx.webServer.register({ kind: 'exact', path: ICON_ROUTE, handler: handleIcon }),
       ]
       return () => {
         for (const dispose of disposers) {

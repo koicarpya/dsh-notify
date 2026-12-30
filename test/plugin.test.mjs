@@ -15,7 +15,7 @@ test('README embeds the packaged settings screenshot', () => {
   const png = readFileSync(resolve(root, match[1]))
   assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
   assert.equal(png.readUInt32BE(16), 680)
-  assert.equal(png.readUInt32BE(20), 1426)
+  assert.equal(png.readUInt32BE(20), 1470)
 })
 
 test('plugin metadata restores a concise localized introduction', () => {
@@ -23,15 +23,14 @@ test('plugin metadata restores a concise localized introduction', () => {
   assert.equal(manifest.name, '@koicarpya/dsh-notify')
   assert.equal(manifest.version, '0.6.0-rc.2')
   assert.equal(manifest.publishConfig?.access, 'public')
-  assert.equal(manifest.description, 'A cross-platform notification plugin for DeepSeek Harness Desktop and Web.')
+  assert.equal(manifest.description, 'A notification plugin for DeepSeek Harness Desktop and Web.')
   assert.ok(manifest.files.includes('docs'))
   assert.ok(manifest.files.includes('lib/summary.js'))
   assert.ok(manifest.files.includes('lib/sounds.js'))
   assert.ok(manifest.files.includes('lib/speech.js'))
-  assert.ok(manifest.files.includes('icon-notify.png'))
   const descriptions = {
-    zh: '适用于 DeepSeek Harness 桌面端与 Web 端的跨平台通知插件。',
-    en: 'A cross-platform notification plugin for DeepSeek Harness Desktop and Web.',
+    zh: '应用于 DeepSeek Harness Desktop 与 Web 的通知插件。',
+    en: 'A notification plugin for DeepSeek Harness Desktop and Web.',
   }
   for (const locale of ['zh', 'en']) {
     const meta = JSON.parse(read(`locale/${locale}.json`)).meta
@@ -39,6 +38,9 @@ test('plugin metadata restores a concise localized introduction', () => {
     assert.equal(meta.description, descriptions[locale])
     assert.ok(existsSync(resolve(root, meta.detail)))
   }
+  const readme = read('README.md')
+  assert.ok(readme.includes('应用于 DeepSeek Harness Desktop 与 Web 的通知插件。'))
+  assert.equal(readme.includes('适用于 DeepSeek Harness 桌面端与 Web 端的跨平台通知插件。'), false)
 })
 
 test('configuration renders on the bundle page through the official config form service', () => {
@@ -54,11 +56,11 @@ test('configuration renders on the bundle page through the official config form 
   assert.doesNotMatch(client, /noExtraGroups/)
 })
 
-test('detail documents contain one image line pointing to a packaged text-free SVG', () => {
+test('detail documents show the preview image followed by the three-state table', () => {
+  const readme = read('README.md')
   for (const locale of ['zh', 'en']) {
     const meta = JSON.parse(read(`locale/${locale}.json`)).meta
     const lines = read(meta.detail).trim().split(/\r?\n/)
-    assert.equal(lines.length, 1)
     const match = lines[0].match(/^!\[[^\]]+\]\(([^)]+)\)$/)
     assert.ok(match)
     const imagePath = resolve(root, dirname(meta.detail), match[1])
@@ -66,7 +68,26 @@ test('detail documents contain one image line pointing to a packaged text-free S
     const svg = readFileSync(imagePath, 'utf8')
     assert.match(svg, /^<svg [^>]*width="640" height="300" viewBox="0 0 640 300"/)
     assert.doesNotMatch(svg, /<(?:text|script|style|foreignObject)\b|\son\w+=/i)
+    const table = lines.filter((line) => line.trim().startsWith('|'))
+    assert.ok(table.length >= 5, `${locale} detail table is missing`)
+    const body = lines.join('\n')
+    for (const label of locale === 'zh'
+      ? ['| 等待处理 |', '| 任务完成 |', '| 任务中断 |']
+      : ['| Waiting for you |', '| Task completed |', '| Task interrupted |']) {
+      assert.ok(body.includes(label), `${locale} detail table is missing ${label}`)
+    }
+    if (locale === 'zh') {
+      for (const row of lines.filter((line) => /^\| (等待处理|任务完成|任务中断) \|/.test(line))) {
+        assert.ok(readme.includes(row), `README and detail table differ: ${row}`)
+      }
+    }
   }
+})
+
+test('system notifications do not set a custom icon', () => {
+  assert.equal(read('client.js').includes("icon: apiUrl('__dsh-notify/icon')"), false)
+  assert.equal(read('index.js').includes('__dsh-notify/icon'), false)
+  assert.equal(read('package.json').includes('icon-notify.png'), false)
 })
 
 test('README uses the confirmed user-oriented interruption wording', () => {
@@ -132,11 +153,4 @@ test('README documents custom sounds, voice reading, and multi-tab behavior', ()
   ]) {
     assert.ok(readme.includes(expected), `README is missing ${expected}`)
   }
-})
-
-test('packaged notification icon is a valid 128px PNG', () => {
-  const png = readFileSync(resolve(root, 'icon-notify.png'))
-  assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
-  assert.equal(png.readUInt32BE(16), 128)
-  assert.equal(png.readUInt32BE(20), 128)
 })

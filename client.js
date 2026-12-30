@@ -453,7 +453,12 @@ window.__ModuleLoader__.load({
       .dsh-notify-sound-message { font-size: 12px; line-height: 18px; color: var(--dsw-alias-state-error-primary); }
       .dsh-notify-sound-upload { position: relative; overflow: hidden; }
       .dsh-notify-range { flex: 1; min-width: 0; width: 100%; max-width: none; margin: 0; accent-color: var(--dsw-alias-brand-primary); }
-      .dsh-notify-footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+      .dsh-notify-toolbar {
+        display: flex; align-items: center; justify-content: flex-end; gap: 12px;
+        padding: 0;
+      }
+      .dsh-notify-toolbar-status { font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); }
+      .dsh-notify-toolbar-status[data-error="true"] { color: var(--dsw-alias-state-error-primary); }
       @container (max-width: 460px) {
         .dsh-notify-fields { grid-template-columns: 1fr; }
       }
@@ -1446,6 +1451,15 @@ window.__ModuleLoader__.load({
             h('div', { key: 'hint', className: 'dsh-notify-setting-desc' }, STR.volumeHint),
           ]),
         ]),
+        writable ? h('div', { key: 'toolbar', className: 'dsh-notify-toolbar' }, [
+          h('span', {
+            key: 'status', role: 'status', className: 'dsh-notify-toolbar-status',
+            'data-error': saveStatus === 'failed' ? 'true' : 'false',
+          }, statusText),
+          h(Button, {
+            key: 'save', className: 'dsh-notify-save', disabled: saveDisabled, onClick: saveDraft,
+          }, busy ? STR.saving : STR.save),
+        ]) : null,
         h('section', { key: 'timing', className: 'dsh-notify-section' }, [
           h('div', { key: 'head', className: 'dsh-notify-section-head' }, [
             h('h3', { key: 'title', className: 'dsh-notify-section-title' }, STR.timing),
@@ -1513,12 +1527,6 @@ window.__ModuleLoader__.load({
                     disabled: controlsDisabled || !soundId,
                     onClick: () => editSound(row.soundKey, ''),
                   }, STR.soundReset),
-                  h(Button, {
-                    key: 'audition',
-                    className: 'dsh-notify-small',
-                    disabled: controlsDisabled || !(draftVolume > 0),
-                    onClick: () => previewSound(row.kind, draftVolume, draftTimings, soundId, false),
-                  }, STR.soundAudition),
                 ]),
               ]),
               issue ? h('div', { key: 'issue', className: 'dsh-notify-sound-message', role: 'status' }, issue) : null,
@@ -1528,21 +1536,6 @@ window.__ModuleLoader__.load({
             ])
           })),
         ]),
-        (writable && (dirty || invalid || saveStatus === 'saved' || saveStatus === 'failed')) ? h('div', {
-          key: 'footer',
-          className: 'dsh-notify-footer',
-        }, [
-          h('span', {
-            key: 'status', role: 'status',
-            style: {
-              fontSize: '12px', lineHeight: '1.5',
-              color: saveStatus === 'failed' ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-secondary)',
-            },
-          }, statusText),
-          writable ? h(Button, {
-            key: 'save', className: 'dsh-notify-save', disabled: saveDisabled, onClick: saveDraft,
-          }, busy ? STR.saving : STR.save) : null,
-        ]) : null,
       ])
     }
 
@@ -1574,7 +1567,6 @@ window.__ModuleLoader__.load({
             try {
               const note = new Notification(notificationTitle(message.kind), {
                 body: message.summary,
-                icon: apiUrl('__dsh-notify/icon'),
                 tag: `dsh-notify:${message.id}`,
                 silent: true,
                 requireInteraction: true,

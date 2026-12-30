@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "DSH Notify",
-    "description": "适用于 DeepSeek Harness 桌面端与 Web 端的跨平台通知插件。",
+    "description": "应用于 DeepSeek Harness Desktop 与 Web 的通知插件。",
     "detail": "docs/DETAIL.zh.md"
   }
 }
