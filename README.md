@@ -8,7 +8,7 @@
 
 ## 界面预览
 
-![DSH Notify 插件详情页：可配置系统通知、音量与三种提醒节奏](docs/screenshot-settings.png)
+![DSH Notify 插件详情页：可配置系统通知、音量、自定义音效、提醒节奏与语音朗读](docs/screenshot-settings.png)
 
 ## 状态说明
 

@@ -297,6 +297,17 @@ window.__ModuleLoader__.load({
       return STR[kind] || 'DSH Notify'
     }
 
+    function openNotificationSession(message, uiWorkspace) {
+      if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') return false
+      if (typeof message?.sessionId !== 'string' || !message.sessionId) return false
+      try {
+        uiWorkspace.openSession(message.sessionId)
+        return true
+      } catch {
+        return false
+      }
+    }
+
     function readNotificationState() {
       if (typeof window !== 'undefined' && window.isSecureContext === false) {
         return { status: 'insecure', permission: 'default' }
@@ -1678,10 +1689,7 @@ window.__ModuleLoader__.load({
               })
               systemNotes.set(message.id, note)
               note.onclick = () => {
-                if (uiWorkspace && typeof uiWorkspace.openSession === 'function'
-                  && typeof message.sessionId === 'string' && message.sessionId) {
-                  try { uiWorkspace.openSession(message.sessionId) } catch {}
-                }
+                openNotificationSession(message, uiWorkspace)
                 try { window.focus() } catch {}
                 dismissAllPopups()
               }

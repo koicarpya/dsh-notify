@@ -12,6 +12,7 @@ function loadClient(options = {}) {
     'eventUrl', 'notificationTitle', 'readNotificationState',
     'requestNotificationPermission', 'subscribeNotificationState',
     'STR', 'EVENT_PATH', 'apiUrl', 'createTabLeader', 'addPattern', 'volumeGain',
+    'openNotificationSession',
   ]
   const patched = source.replace(
     RETURN_LINE,
@@ -219,4 +220,15 @@ test('custom sound cues replace synthesized tones at the configured rhythm', () 
   assert.deepEqual(starts, [10, 10.5, 15, 15.5])
   assert.ok(sources.every((source) => source.buffer === buffer))
   assert.ok(nodes.every((node) => typeof node.dshNotifyEnd === 'number'))
+})
+
+test('clicking a notification opens its session through the public workspace service', () => {
+  const client = loadClient()
+  const opened = []
+  const uiWorkspace = { openSession: (id) => opened.push(id) }
+  assert.equal(client.openNotificationSession({ sessionId: 's-1' }, uiWorkspace), true)
+  assert.deepEqual(opened, ['s-1'])
+  assert.equal(client.openNotificationSession({}, uiWorkspace), false)
+  assert.equal(client.openNotificationSession({ sessionId: 's-2' }, undefined), false)
+  assert.equal(client.openNotificationSession({ sessionId: 's-3' }, { openSession() { throw new Error('boom') } }), false)
 })
