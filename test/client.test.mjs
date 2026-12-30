@@ -13,6 +13,7 @@ function loadClient(options = {}) {
     'requestNotificationPermission', 'subscribeNotificationState',
     'STR', 'EVENT_PATH', 'apiUrl', 'createTabLeader', 'addPattern', 'volumeGain',
     'openNotificationSession', 'MAX_ASSET_BYTES', 'MAX_ASSET_DURATION_SECONDS',
+    'previewSound', 'stopPreview', 'enqueueSound', 'startSpeechFetch', 'shutAudio',
   ]
   const patched = source.replace(
     RETURN_LINE,
@@ -23,8 +24,11 @@ function loadClient(options = {}) {
   const sandbox = {
     URL,
     AbortController,
+    setTimeout,
+    clearTimeout,
     setInterval,
     clearInterval,
+    fetch: options.fetch,
     navigator: { language: options.language || 'zh-CN', ...(options.navigator || {}) },
     document: options.document || { baseURI: 'http://localhost:3080/' },
     window: {
@@ -248,4 +252,101 @@ test('client sound limits match the 10 MB and 30 second contract', () => {
   const client = loadClient()
   assert.equal(client.MAX_ASSET_BYTES, 10 * 1024 * 1024)
   assert.equal(client.MAX_ASSET_DURATION_SECONDS, 30)
+})
+
+function createVoiceHarness() {
+  const events = []
+  let decodeCalls = 0
+  let fetchCalls = 0
+  class FakeAudioContext {
+    constructor() {
+      this.state = 'running'
+      this.currentTime = 0
+      this.destination = {}
+    }
+    createGain() {
+      return {
+        gain: {
+          value: 1,
+          setValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+        },
+        connect() {},
+      }
+    }
+    createWaveShaper() {
+      return { curve: null, oversample: 'none', connect() {} }
+    }
+    createOscillator() {
+      const node = {
+        type: 'sine',
+        frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        connect() {},
+        start() { events.push('sound') },
+        stop() {},
+        onended: null,
+      }
+      setTimeout(() => { node.onended?.() }, 0)
+      return node
+    }
+    createBufferSource() {
+      const node = {
+        buffer: null,
+        connect() {},
+        start() { events.push('speech') },
+        stop() {},
+        onended: null,
+      }
+      setTimeout(() => { node.onended?.() }, 0)
+      return node
+    }
+    decodeAudioData() {
+      decodeCalls += 1
+      return Promise.resolve({ duration: 0.05 })
+    }
+    resume() { return Promise.resolve() }
+    close() { return Promise.resolve() }
+  }
+  const client = loadClient({
+    window: { AudioContext: FakeAudioContext },
+    fetch: async (url) => {
+      fetchCalls += 1
+      assert.match(String(url), /__dsh-notify\/speech$/)
+      return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }
+    },
+  })
+  return { client, events, counts: () => ({ decodeCalls, fetchCalls }) }
+}
+
+async function waitForVoiceEvents(events, count, timeoutMs = 8000) {
+  const deadline = Date.now() + timeoutMs
+  while (events.length < count) {
+    if (Date.now() > deadline) throw new Error(`expected ${count} voice events, got ${events.length}`)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+
+test('the voice test reads one phrase after every sound group', async () => {
+  const { client, events, counts } = createVoiceHarness()
+  const timings = { interruptedInterval: 1, interruptedRate: 1, interruptedExtraGroups: 1 }
+  client.previewSound('interrupted', 100, timings, '', true)
+  await waitForVoiceEvents(events, 4)
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  assert.deepEqual(events, ['sound', 'speech', 'sound', 'speech'])
+  assert.equal(counts().fetchCalls, 1)
+  assert.equal(counts().decodeCalls, 1)
+  client.stopPreview()
+})
+
+test('voice reminders read the summary after every sound group and synthesize it once', async () => {
+  const { client, events, counts } = createVoiceHarness()
+  const timings = { interruptedInterval: 1, interruptedRate: 1, interruptedExtraGroups: 1 }
+  client.startSpeechFetch('n1')
+  client.enqueueSound('interrupted', 'n1', 100, timings, '', true)
+  await waitForVoiceEvents(events, 4)
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  assert.deepEqual(events, ['sound', 'speech', 'sound', 'speech'])
+  assert.equal(counts().fetchCalls, 1)
+  assert.equal(counts().decodeCalls, 1)
+  client.shutAudio()
 })

@@ -147,6 +147,8 @@ test('README documents custom sounds, voice reading, and multi-tab behavior', ()
     '系统通知关闭或 DeepSeek Harness 在前台时不弹窗、不朗读',
     '改动后立即生效',
     '保存按钮只在存在未保存改动时显示在提醒节奏说明文字下方',
+    '音效无论 DeepSeek Harness 在前台还是后台都会播放',
+    '每组铃声结束后朗读一次摘要，再进入下一组',
     '<DSH_HOME>/dsh-notify/sounds/',
     'textToSpeech',
     '按提交给 DeepSeek 语音合成接口的字符计费',

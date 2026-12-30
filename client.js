@@ -776,13 +776,26 @@ window.__ModuleLoader__.load({
       if (settle) { try { settle() } catch {} }
     }
 
-    async function playSpeechBuffer(job, ctx, wavBuffer) {
-      let buffer
-      try {
-        buffer = await decodeAudioBuffer(ctx, wavBuffer.slice(0))
-      } catch {
-        return false
-      }
+    function waitJobDelay(job, ms) {
+      return new Promise((resolve) => {
+        if (job.finished || job.cancelled) { resolve(); return }
+        let done = false
+        let timer = null
+        const settle = () => {
+          if (done) return
+          done = true
+          if (timer) clearTimeout(timer)
+          if (job.settlePhase === settle) job.settlePhase = null
+          resolve()
+        }
+        job.settlePhase = settle
+        timer = setTimeout(settle, ms)
+        timer.unref?.()
+      })
+    }
+
+    async function playSpeechBuffer(job, ctx, buffer) {
+      if (!buffer) return false
       if (job.cancelled || job.finished) return false
       const source = ctx.createBufferSource()
       source.buffer = buffer
@@ -819,38 +832,50 @@ window.__ModuleLoader__.load({
       if (!row) { finishJob(job); return }
       const t = job.timings
       const groups = t[row.extraKey] + 1
-      const start = ctx.currentTime + 0.04
       const v = volumeGain(job.volume)
-      job.nodes = []
-      if (!job.voice || groups === 1) {
+      if (!job.voice) {
+        job.nodes = []
+        const start = ctx.currentTime + 0.04
         addPattern(ctx, job.nodes, job.kind, job.volume, start, t, audioOutput.input, assetBuffer)
         if (!job.nodes.length) { finishJob(job); return }
         await waitForNodes(job)
+        finishJob(job)
+        return
+      }
+      let speechPromise = null
+      const getSpeechAudio = () => {
+        if (!speechPromise) {
+          speechPromise = waitForSpeechAudio(job.id, SPEECH_WAIT_MS).then(async (audio) => {
+            if (!audio) return null
+            try {
+              return await decodeAudioBuffer(ctx, audio.slice(0))
+            } catch {
+              return null
+            }
+          })
+        }
+        return speechPromise
+      }
+      for (let group = 0; group < groups; group += 1) {
         if (job.cancelled || job.finished) { finishJob(job); return }
-      } else {
-        addGroup(ctx, job.nodes, job.kind, v, start, t[row.rateKey], audioOutput.input, assetBuffer)
+        job.nodes = []
+        addGroup(ctx, job.nodes, job.kind, v, ctx.currentTime + 0.04, t[row.rateKey], audioOutput.input, assetBuffer)
         if (!job.nodes.length) { finishJob(job); return }
         await waitForNodes(job)
         if (job.cancelled || job.finished) { finishJob(job); return }
-      }
-      if (job.voice) {
-        const audio = await waitForSpeechAudio(job.id, SPEECH_WAIT_MS)
+        const audio = await getSpeechAudio()
         if (job.cancelled || job.finished) { finishJob(job); return }
         if (audio) {
           job.nodes = []
           await playSpeechBuffer(job, ctx, audio)
           if (job.cancelled || job.finished) { finishJob(job); return }
         }
-      }
-      if (groups > 1 && job.voice) {
-        const remainingStart = ctx.currentTime + 0.04
-        job.nodes = []
-        for (let group = 1; group < groups; group += 1) {
-          addGroup(ctx, job.nodes, job.kind, v, remainingStart + (group - 1) * t[row.intervalKey], t[row.rateKey], audioOutput.input, assetBuffer)
-        }
-        if (job.nodes.length) {
-          await waitForNodes(job)
-          if (job.cancelled || job.finished) { finishJob(job); return }
+        if (group < groups - 1) {
+          const waitMs = Math.max(0, Number(t[row.intervalKey]) * 1000)
+          if (waitMs > 0) {
+            await waitJobDelay(job, waitMs)
+            if (job.cancelled || job.finished) { finishJob(job); return }
+          }
         }
       }
       finishJob(job)
@@ -978,25 +1003,50 @@ window.__ModuleLoader__.load({
         timer = setTimeout(settle, Math.ceil(Math.max(0, maxNodeEnd(nodes) - ctx.currentTime) * 1000) + 300)
         timer.unref?.()
       })
-      const playTestSpeech = async () => {
+      let testSpeechBuffer = null
+      let testSpeechResolved = false
+      const ensureTestSpeech = async () => {
+        if (testSpeechResolved) return testSpeechBuffer
+        testSpeechResolved = true
         try {
           const wav = await fetchSpeechAudio({ test: zh ? 'zh' : 'en' })
-          if (generation !== previewGeneration) return
+          if (generation !== previewGeneration) return null
           const buffer = await decodeAudioBuffer(ctx, wav.slice(0))
-          if (!buffer || generation !== previewGeneration) return
-          const source = ctx.createBufferSource()
-          source.buffer = buffer
-          const gain = ctx.createGain()
-          gain.gain.value = v
-          source.connect(gain)
-          gain.connect(audioOutput.input)
-          const when = ctx.currentTime + 0.02
-          source.dshNotifyEnd = when + (Number(buffer.duration) || 0)
-          previewNodes = [source]
-          source.start(when)
-          await waitNodes(previewNodes)
-        } catch {}
+          if (buffer) testSpeechBuffer = buffer
+          return testSpeechBuffer
+        } catch {
+          return null
+        }
       }
+      const playTestSpeech = async (buffer) => {
+        if (!buffer || generation !== previewGeneration) return
+        const source = ctx.createBufferSource()
+        source.buffer = buffer
+        const gain = ctx.createGain()
+        gain.gain.value = v
+        source.connect(gain)
+        gain.connect(audioOutput.input)
+        const when = ctx.currentTime + 0.02
+        source.dshNotifyEnd = when + (Number(buffer.duration) || 0)
+        previewNodes = [source]
+        source.start(when)
+        await waitNodes(previewNodes)
+      }
+      const waitDelay = (ms) => new Promise((resolve) => {
+        if (generation !== previewGeneration) { resolve(); return }
+        let done = false
+        let timer = null
+        const settle = () => {
+          if (done) return
+          done = true
+          if (timer) clearTimeout(timer)
+          if (previewSettle === settle) previewSettle = null
+          resolve()
+        }
+        previewSettle = settle
+        timer = setTimeout(settle, ms)
+        timer.unref?.()
+      })
       if (!voiceOn) {
         previewNodes = []
         addPattern(ctx, previewNodes, kind, volume, ctx.currentTime + 0.04, t, audioOutput.input, assetBuffer)
@@ -1007,24 +1057,25 @@ window.__ModuleLoader__.load({
         }
         await waitNodes(previewNodes)
       } else {
-        previewNodes = []
-        addGroup(ctx, previewNodes, kind, v, ctx.currentTime + 0.04, t[row.rateKey], audioOutput.input, assetBuffer)
-        if (!previewNodes.length) {
-          previewKind = null
-          notifyPreviewChanged()
-          return
-        }
-        await waitNodes(previewNodes)
-        if (generation !== previewGeneration) return
-        await playTestSpeech()
-        if (generation !== previewGeneration) return
-        if (groups > 1) {
+        for (let group = 0; group < groups; group += 1) {
+          if (generation !== previewGeneration) return
           previewNodes = []
-          const start = ctx.currentTime + 0.04
-          for (let group = 1; group < groups; group += 1) {
-            addGroup(ctx, previewNodes, kind, v, start + (group - 1) * t[row.intervalKey], t[row.rateKey], audioOutput.input, assetBuffer)
+          addGroup(ctx, previewNodes, kind, v, ctx.currentTime + 0.04, t[row.rateKey], audioOutput.input, assetBuffer)
+          if (!previewNodes.length) {
+            previewKind = null
+            notifyPreviewChanged()
+            return
           }
-          if (previewNodes.length) await waitNodes(previewNodes)
+          await waitNodes(previewNodes)
+          if (generation !== previewGeneration) return
+          const speech = await ensureTestSpeech()
+          if (generation !== previewGeneration) return
+          await playTestSpeech(speech)
+          if (generation !== previewGeneration) return
+          if (group < groups - 1) {
+            const waitMs = Math.max(0, Number(t[row.intervalKey]) * 1000)
+            if (waitMs > 0) await waitDelay(waitMs)
+          }
         }
       }
       if (generation !== previewGeneration) return
