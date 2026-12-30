@@ -21,14 +21,14 @@ test('README embeds the packaged settings screenshot', () => {
 test('plugin metadata restores a concise localized introduction', () => {
   const manifest = JSON.parse(read('package.json'))
   assert.equal(manifest.name, '@koicarpya/dsh-notify')
-  assert.equal(manifest.version, '0.5.0')
+  assert.equal(manifest.version, '0.6.0-rc.1')
   assert.equal(manifest.publishConfig?.access, 'public')
-  assert.equal(manifest.description, 'A notification plugin for DeepSeek Harness Desktop on Windows.')
+  assert.equal(manifest.description, 'A cross-platform notification plugin for DeepSeek Harness Desktop and Web.')
   assert.ok(manifest.files.includes('docs'))
   assert.ok(manifest.files.includes('lib/summary.js'))
   const descriptions = {
-    zh: '应用于 Windows 系统 DeepSeek Harness 桌面端的通知插件。',
-    en: 'A notification plugin for DeepSeek Harness Desktop on Windows.',
+    zh: '适用于 DeepSeek Harness 桌面端与 Web 端的跨平台通知插件。',
+    en: 'A cross-platform notification plugin for DeepSeek Harness Desktop and Web.',
   }
   for (const locale of ['zh', 'en']) {
     const meta = JSON.parse(read(`locale/${locale}.json`)).meta
@@ -88,4 +88,26 @@ test('README keeps only current installation copy and drops retired descriptions
   ]) {
     assert.equal(readme.includes(retired), false, `retired copy remains: ${retired}`)
   }
+})
+
+test('shipped copy and metadata are platform-neutral', () => {
+  for (const file of [
+    'client.js',
+    'index.js',
+    'lib/summary.js',
+    'package.json',
+    'locale/zh.json',
+    'locale/en.json',
+    'cordis.patch.yml',
+  ]) {
+    assert.equal(read(file).includes('Windows'), false, `Windows-only copy remains in ${file}`)
+  }
+})
+
+test('README documents cross-platform web usage and permission requirements', () => {
+  const readme = read('README.md')
+  for (const expected of ['HTTPS', 'localhost', '启用系统通知', '--public-url', '/ui/', '系统通知']) {
+    assert.ok(readme.includes(expected), `README is missing ${expected}`)
+  }
+  assert.equal(readme.includes('Windows 系统通知'), false)
 })

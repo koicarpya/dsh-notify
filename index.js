@@ -74,7 +74,7 @@ function textField(value) {
 
 export const Config = z.object({
   volume: z.number().min(0).max(100).step(5).default(80).description('提示音音量，0 为静音').volatile(),
-  popup: z.boolean().default(true).description('当 DSH 不在前台时发送 Windows 系统通知').volatile(),
+  popup: z.boolean().default(true).description('当 DSH 不在前台时发送系统通知').volatile(),
   waitInterval: z.number().min(1).max(60).step(1).default(3).description('等待处理：重复间隔（秒）').volatile(),
   waitRate: z.number().min(1).max(10).step(1).default(1).description('等待处理：组内次数（次/秒）').volatile(),
   waitExtraGroups: z.number().min(0).max(20).step(1).default(2).description('等待处理：额外组数（组）').volatile(),

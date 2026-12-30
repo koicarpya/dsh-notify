@@ -1,4 +1,4 @@
-# dsh-notify: three-state sound + native reminder popup for DSH Desktop.
+# dsh-notify: three-state sound + system notification reminders for DSH Desktop and Web.
 - insert:
     - id: dsh-notify
       name: '@koicarpya/dsh-notify'

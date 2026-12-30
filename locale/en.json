@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "DSH Notify",
-    "description": "A notification plugin for DeepSeek Harness Desktop on Windows.",
+    "description": "A cross-platform notification plugin for DeepSeek Harness Desktop and Web.",
     "detail": "docs/DETAIL.md"
   }
 }

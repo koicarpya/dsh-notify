@@ -1,4 +1,4 @@
-/* DSH Notify: Windows system notifications, three sound patterns and settings. */
+/* DSH Notify: system notifications, three sound patterns and settings. */
 window.__ModuleLoader__.load({
   id: '@koicarpya/dsh-notify',
   factory(require) {
@@ -6,15 +6,24 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const BUNDLE_NAME = '@koicarpya/dsh-notify'
     const ENTRY_ID = 'dsh-notify'
-    const EVENT_ROUTE = '/__dsh-notify/events'
+    const EVENT_PATH = '__dsh-notify/events'
     const zh = String(navigator.language || '').toLowerCase().startsWith('zh')
 
     const STR = zh ? {
       waiting: '等待处理',
       completed: '任务完成',
       interrupted: '任务中断',
-      popup: 'Windows 系统通知',
+      popup: '系统通知',
       popupHint: '关闭后只保留提示音。',
+      notificationsAllowed: '系统通知权限：已允许',
+      notificationsPrompt: '系统通知权限：未授权',
+      notificationsDenied: '系统通知权限：已拒绝',
+      notificationsUnavailable: '系统通知：不可用',
+      enableNotifications: '启用系统通知',
+      notificationsPromptHint: '点击「启用系统通知」后，浏览器才会弹出通知。',
+      notificationsDeniedHint: '请在浏览器的站点设置中重新允许本页面的通知权限。',
+      notificationsInsecureHint: '当前页面无法使用系统通知：请通过 HTTPS 或 localhost 访问。',
+      notificationsUnsupportedHint: '当前浏览器不支持系统通知，将只保留提示音。',
       volume: '音量',
       timing: '提醒节奏',
       colState: '状态',
@@ -40,8 +49,17 @@ window.__ModuleLoader__.load({
       waiting: 'Waiting for you',
       completed: 'Task completed',
       interrupted: 'Task interrupted',
-      popup: 'Windows notifications',
+      popup: 'System notifications',
       popupHint: 'Turn off to keep sound only.',
+      notificationsAllowed: 'System notifications: allowed',
+      notificationsPrompt: 'System notifications: not granted',
+      notificationsDenied: 'System notifications: denied',
+      notificationsUnavailable: 'System notifications: unavailable',
+      enableNotifications: 'Enable system notifications',
+      notificationsPromptHint: 'Click "Enable system notifications" to allow browser notifications.',
+      notificationsDeniedHint: 'Allow notifications for this site again in the browser site settings.',
+      notificationsInsecureHint: 'System notifications are unavailable on this page: open it via HTTPS or localhost.',
+      notificationsUnsupportedHint: 'This browser does not support system notifications. Sound will still play.',
       volume: 'Volume',
       timing: 'Reminder rhythm',
       colState: 'State',
@@ -63,6 +81,65 @@ window.__ModuleLoader__.load({
       unsaved: 'Unsaved changes',
       saveFailed: 'Save failed. Try again.',
       rangeError: 'Enter a whole number from {min} to {max}.',
+    }
+
+    // Resolve client routes against the page base so reverse-proxy subpath
+    // deployments (for example https://host/ui/) keep working. Desktop pages
+    // use dsh-app://app/ and resolve to the same origin-root host route.
+    function eventUrl(cursor) {
+      const url = new URL(EVENT_PATH, document.baseURI)
+      if (cursor !== null && cursor !== undefined) url.searchParams.set('after', String(cursor))
+      return url.href
+    }
+
+    function notificationTitle(kind) {
+      return STR[kind] || 'DSH Notify'
+    }
+
+    function readNotificationState() {
+      if (typeof window !== 'undefined' && window.isSecureContext === false) {
+        return { status: 'insecure', permission: 'default' }
+      }
+      if (typeof Notification === 'undefined' || typeof Notification.requestPermission !== 'function') {
+        return { status: 'unsupported', permission: 'default' }
+      }
+      const permission = Notification.permission
+      if (permission === 'granted') return { status: 'granted', permission }
+      if (permission === 'denied') return { status: 'denied', permission }
+      return { status: 'prompt', permission: 'default' }
+    }
+
+    const notificationStateListeners = new Set()
+
+    function broadcastNotificationState() {
+      const next = readNotificationState()
+      for (const listener of [...notificationStateListeners]) {
+        try { listener(next) } catch {}
+      }
+      return next
+    }
+
+    function subscribeNotificationState(listener) {
+      notificationStateListeners.add(listener)
+      return () => notificationStateListeners.delete(listener)
+    }
+
+    // requestPermission must run synchronously inside a click gesture; callers
+    // invoke this helper directly from their click handler.
+    function requestNotificationPermission() {
+      if (typeof Notification === 'undefined' || typeof Notification.requestPermission !== 'function') {
+        return Promise.resolve(broadcastNotificationState())
+      }
+      let pending
+      try {
+        pending = Notification.requestPermission()
+      } catch {
+        return Promise.resolve(broadcastNotificationState())
+      }
+      return Promise.resolve(pending).then(
+        () => broadcastNotificationState(),
+        () => broadcastNotificationState(),
+      )
     }
 
     const TIMING_SPEC = {
@@ -163,6 +240,10 @@ window.__ModuleLoader__.load({
       }
       .dsh-notify-rhythm-summary[data-error="true"] { color: var(--dsw-alias-state-error-primary); }
       .dsh-notify-rhythm-test { justify-self: start; }
+      .dsh-notify-permission { display: flex; flex-direction: column; gap: 4px; padding: 8px 0 12px; }
+      .dsh-notify-permission-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+      .dsh-notify-permission-status { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+      .dsh-notify-permission-hint { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
       @container (max-width: 560px) {
         .dsh-notify-rhythm-head { display: none; }
         .dsh-notify-rhythm-row { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; row-gap: 8px; padding: 14px 0 12px; }
@@ -523,9 +604,27 @@ window.__ModuleLoader__.load({
       return snapshot
     }
 
+    function useNotificationState() {
+      const [notificationState, setNotificationState] = React.useState(() => readNotificationState())
+      React.useEffect(() => {
+        const sync = () => setNotificationState(readNotificationState())
+        const unsubscribe = subscribeNotificationState(setNotificationState)
+        sync()
+        window.addEventListener('focus', sync)
+        document.addEventListener('visibilitychange', sync)
+        return () => {
+          unsubscribe()
+          window.removeEventListener('focus', sync)
+          document.removeEventListener('visibilitychange', sync)
+        }
+      }, [])
+      return notificationState
+    }
+
     function NotifyConfig(props) {
       const form = props.scope
       const state = useConfigSnapshot(form)
+      const notificationState = useNotificationState()
       const status = state?.status ?? 'loading'
       const ready = status === 'ready' && Boolean(state?.value)
       const value = ready ? state.value : null
@@ -633,6 +732,22 @@ window.__ModuleLoader__.load({
       else if (saveStatus === 'saved') statusText = STR.saved
       else if (dirty) statusText = STR.unsaved
       const saveDisabled = !writable || busy || invalid || !dirty
+      const notificationPermissionText = notificationState.status === 'granted'
+        ? STR.notificationsAllowed
+        : notificationState.status === 'prompt'
+          ? STR.notificationsPrompt
+          : notificationState.status === 'denied'
+            ? STR.notificationsDenied
+            : STR.notificationsUnavailable
+      const notificationGuidance = notificationState.status === 'prompt'
+        ? STR.notificationsPromptHint
+        : notificationState.status === 'denied'
+          ? STR.notificationsDeniedHint
+          : notificationState.status === 'insecure'
+            ? STR.notificationsInsecureHint
+            : notificationState.status === 'unsupported'
+              ? STR.notificationsUnsupportedHint
+              : ''
 
       return h('div', { className: 'dsh-notify-settings', style: { display: 'flex', flexDirection: 'column', maxWidth: '720px' } }, [
         h('style', { key: 'styles' }, STYLES),
@@ -640,17 +755,32 @@ window.__ModuleLoader__.load({
           key: 'readonly', role: 'status',
           style: { margin: '0 0 12px', fontSize: '12px', lineHeight: '1.5', color: 'var(--dsw-alias-label-tertiary)' },
         }, STR.readOnly),
-        h(Section, { key: 'notifications' }, h(Row, {
-          title: STR.popup, description: STR.popupHint,
-        }, h(Toggle, {
-          checked: draftPopup,
-          label: STR.popup,
-          disabled: controlsDisabled,
-          onChange: (checked) => {
-            setDraftPopup(checked)
-            setSaveStatus('idle')
-          },
-        }))),
+        h(Section, { key: 'notifications' }, [
+          h(Row, {
+            key: 'row',
+            title: STR.popup, description: STR.popupHint,
+          }, h(Toggle, {
+            checked: draftPopup,
+            label: STR.popup,
+            disabled: controlsDisabled,
+            onChange: (checked) => {
+              setDraftPopup(checked)
+              setSaveStatus('idle')
+            },
+          })),
+          h('div', { key: 'permission', className: 'dsh-notify-permission' }, [
+            h('div', { key: 'line', className: 'dsh-notify-permission-line' }, [
+              h('span', { key: 'status', className: 'dsh-notify-permission-status' }, notificationPermissionText),
+              notificationState.status === 'prompt' ? h(Button, {
+                key: 'enable',
+                onClick: () => { requestNotificationPermission() },
+              }, STR.enableNotifications) : null,
+            ]),
+            notificationGuidance
+              ? h('div', { key: 'hint', className: 'dsh-notify-permission-hint' }, notificationGuidance)
+              : null,
+          ]),
+        ]),
         h(Section, { key: 'volume', title: STR.volume }, h('div', {
           style: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0' },
         }, [
@@ -744,7 +874,7 @@ window.__ModuleLoader__.load({
           const present = () => {
             if (disposed || Notification.permission !== 'granted') return
             try {
-              const note = new Notification('', {
+              const note = new Notification(notificationTitle(message.kind), {
                 body: message.summary,
                 tag: `dsh-notify:${message.id}`,
                 silent: true,
@@ -758,18 +888,15 @@ window.__ModuleLoader__.load({
               note.onclose = () => systemNotes.delete(message.id)
               note.onerror = () => systemNotes.delete(message.id)
             } catch {
-              // Permission or platform constraints can suppress Windows notifications.
+            // Permission or platform constraints can suppress notifications.
             }
           }
           if (Notification.permission === 'granted') {
             present()
           } else if (Notification.permission === 'default') {
-            try {
-              const answer = Notification.requestPermission()
-              if (answer && typeof answer.then === 'function') {
-                answer.then(present).catch(() => {})
-              }
-            } catch {}
+            requestNotificationPermission().then((next) => {
+              if (next?.permission === 'granted') present()
+            }, () => {})
           }
         }
 
@@ -804,7 +931,7 @@ window.__ModuleLoader__.load({
         const readEvents = async () => {
           while (!disposed) {
             controller = new AbortController()
-            const url = cursor === null ? EVENT_ROUTE : `${EVENT_ROUTE}?after=${encodeURIComponent(cursor)}`
+            const url = eventUrl(cursor)
             try {
               const res = await fetch(url, { method: 'GET', cache: 'no-store', signal: controller.signal })
               if (!res.ok) {
