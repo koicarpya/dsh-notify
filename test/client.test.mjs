@@ -12,7 +12,7 @@ function loadClient(options = {}) {
     'eventUrl', 'notificationTitle', 'readNotificationState',
     'requestNotificationPermission', 'subscribeNotificationState',
     'STR', 'EVENT_PATH', 'apiUrl', 'createTabLeader', 'addPattern', 'volumeGain',
-    'openNotificationSession',
+    'openNotificationSession', 'MAX_ASSET_BYTES', 'MAX_ASSET_DURATION_SECONDS',
   ]
   const patched = source.replace(
     RETURN_LINE,
@@ -116,14 +116,25 @@ test('requesting permission calls the browser API once inside the gesture and br
 test('permission copy is localized and the desktop grant is reported without a prompt', () => {
   const zh = loadClient()
   assert.equal(zh.STR.popup, '系统通知')
-  assert.equal(zh.STR.enableNotifications, '启用系统通知')
+  assert.equal(zh.STR.enableNotifications, '允许通知')
+  assert.match(zh.STR.popupHint, /DeepSeek Harness 不在前台/)
+  assert.match(zh.STR.popupHint, /「系统通知」弹窗显示任务摘要/)
+  assert.match(zh.STR.voiceMasterHint, /通过 DeepSeek 内置语音播报任务摘要/)
+  assert.match(zh.STR.voiceMasterHint, /需启用「语音朗读」插件/)
+  assert.equal(zh.STR.volumeHint, '音效与语音共用此设置')
+  assert.match(zh.STR.soundHelp, /10 MB/)
+  assert.match(zh.STR.soundHelp, /30 秒/)
+  assert.match(zh.STR.notificationsPrompt, /^未授权：/)
+  assert.match(zh.STR.notificationsDeniedHint, /^不可用：.*站点设置/)
   assert.match(zh.STR.notificationsInsecureHint, /HTTPS 或 localhost/)
   assert.match(zh.STR.notificationsDeniedHint, /站点设置/)
+  assert.match(zh.STR.voiceSignIn, /^不可用：/)
 
   const en = loadClient({ language: 'en-US' })
   assert.equal(en.STR.popup, 'System notifications')
-  assert.equal(en.STR.enableNotifications, 'Enable system notifications')
+  assert.equal(en.STR.enableNotifications, 'Allow notifications')
   assert.match(en.STR.notificationsInsecureHint, /HTTPS or localhost/)
+  assert.match(en.STR.notificationsInsecureHint, /^Unavailable:/)
 
   const granted = loadClient({ Notification: notificationStub('granted') })
   assert.equal(granted.readNotificationState().status, 'granted')
@@ -231,4 +242,10 @@ test('clicking a notification opens its session through the public workspace ser
   assert.equal(client.openNotificationSession({}, uiWorkspace), false)
   assert.equal(client.openNotificationSession({ sessionId: 's-2' }, undefined), false)
   assert.equal(client.openNotificationSession({ sessionId: 's-3' }, { openSession() { throw new Error('boom') } }), false)
+})
+
+test('client sound limits match the 10 MB and 30 second contract', () => {
+  const client = loadClient()
+  assert.equal(client.MAX_ASSET_BYTES, 10 * 1024 * 1024)
+  assert.equal(client.MAX_ASSET_DURATION_SECONDS, 30)
 })

@@ -59,10 +59,6 @@ export function normalizeConfig(raw) {
     const value = readValue(input[key])
     return typeof value === 'string' ? value.trim().slice(0, 80) : ''
   }
-  const voiceFlag = (key) => {
-    const value = readValue(input[key])
-    return value === undefined || value === null ? true : value !== false
-  }
   return {
     volume: Number.isFinite(volume) ? Math.min(100, Math.max(0, volume)) : 80,
     popup: readValue(input.popup) !== false,
@@ -89,11 +85,6 @@ export function normalizeConfig(raw) {
       interrupted: soundId('interruptedSound'),
     },
     voice: readValue(input.voice) === true,
-    voiceKinds: {
-      waiting: voiceFlag('waitingVoice'),
-      completed: voiceFlag('completedVoice'),
-      interrupted: voiceFlag('interruptedVoice'),
-    },
   }
 }
 
@@ -108,10 +99,7 @@ export const Config = z.object({
   waitingSound: z.string().default('').description('等待处理：自定义音效资产 id，留空使用默认提示音').volatile(),
   completedSound: z.string().default('').description('任务完成：自定义音效资产 id，留空使用默认提示音').volatile(),
   interruptedSound: z.string().default('').description('任务中断：自定义音效资产 id，留空使用默认提示音').volatile(),
-  voice: z.boolean().default(false).description('语音朗读通知摘要（使用内置朗读的同一语音服务，按字符计费）').volatile(),
-  waitingVoice: z.boolean().default(true).description('等待处理：朗读摘要').volatile(),
-  completedVoice: z.boolean().default(true).description('任务完成：朗读摘要').volatile(),
-  interruptedVoice: z.boolean().default(true).description('任务中断：朗读摘要').volatile(),
+  voice: z.boolean().default(false).description('当系统通知弹窗触发后，通过 DeepSeek 内置语音播报任务摘要（需启用「语音朗读」插件）').volatile(),
   waitInterval: z.number().min(1).max(60).step(1).default(3).description('等待处理：重复间隔（秒）').volatile(),
   waitRate: z.number().min(1).max(10).step(1).default(1).description('等待处理：组内次数（次/秒）').volatile(),
   waitExtraGroups: z.number().min(0).max(20).step(1).default(2).description('等待处理：额外组数（组）').volatile(),
@@ -257,7 +245,7 @@ export function apply(ctx, initialConfig) {
     if (!record) return
     if (record.type === 'notify') {
       const config = normalizeConfig(rawConfig)
-      const voiceForKind = config.voice === true && config.voiceKinds[record.kind] === true
+      const voiceEnabled = config.voice === true && config.popup === true
       broadcast({
         type: 'notify',
         id: record.id,
@@ -267,11 +255,11 @@ export function apply(ctx, initialConfig) {
         popup: config.popup,
         timings: config.timings,
         sound: config.sounds[record.kind] || '',
-        voice: voiceForKind,
+        voice: voiceEnabled,
         at: Date.now(),
       })
       debug(`notify ${record.kind} ${record.id} waiters=${waiters.size}`)
-      if (!config.popup && !voiceForKind) return
+      if (!config.popup) return
 
       const session = sessionRefs.get(record.sessionId)
       const controller = new AbortController()
@@ -285,7 +273,7 @@ export function apply(ctx, initialConfig) {
         if (pendingSummaries.get(record.id) !== task) return
         pendingSummaries.delete(record.id)
         const summary = textField(result.summary)
-        rememberSummary(record.id, summary, record.kind, voiceForKind)
+        rememberSummary(record.id, summary, record.kind, voiceEnabled)
         broadcast({
           type: 'notifyReady',
           id: record.id,
@@ -293,7 +281,7 @@ export function apply(ctx, initialConfig) {
           kind: record.kind,
           summary,
           popup: config.popup,
-          voice: voiceForKind,
+          voice: voiceEnabled,
           at: Date.now(),
         })
         debug(`notifyReady ${record.kind} ${record.id} fallback=${result.fallback}`)
@@ -301,7 +289,7 @@ export function apply(ctx, initialConfig) {
         if (pendingSummaries.get(record.id) !== task) return
         pendingSummaries.delete(record.id)
         const summary = summaryFallback(record.kind)
-        rememberSummary(record.id, summary, record.kind, voiceForKind)
+        rememberSummary(record.id, summary, record.kind, voiceEnabled)
         broadcast({
           type: 'notifyReady',
           id: record.id,
@@ -309,7 +297,7 @@ export function apply(ctx, initialConfig) {
           kind: record.kind,
           summary,
           popup: config.popup,
-          voice: voiceForKind,
+          voice: voiceEnabled,
           at: Date.now(),
         })
         debug(`notifyReady fallback after unexpected error: ${String(error)}`)

@@ -15,7 +15,7 @@ test('README embeds the packaged settings screenshot', () => {
   const png = readFileSync(resolve(root, match[1]))
   assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
   assert.equal(png.readUInt32BE(16), 680)
-  assert.equal(png.readUInt32BE(20), 1430)
+  assert.equal(png.readUInt32BE(20), 1488)
 })
 
 test('plugin metadata restores a concise localized introduction', () => {
@@ -109,7 +109,7 @@ test('shipped copy and metadata are platform-neutral', () => {
 
 test('README documents cross-platform web usage and permission requirements', () => {
   const readme = read('README.md')
-  for (const expected of ['HTTPS', 'localhost', '启用系统通知', '--public-url', '/ui/', '系统通知']) {
+  for (const expected of ['HTTPS', 'localhost', '允许通知', '--public-url', '/ui/', '系统通知']) {
     assert.ok(readme.includes(expected), `README is missing ${expected}`)
   }
   assert.equal(readme.includes('Windows 系统通知'), false)
@@ -120,8 +120,10 @@ test('README documents custom sounds, voice reading, and multi-tab behavior', ()
   for (const expected of [
     '## 自定义音效',
     '## 语音朗读',
-    '2 MiB',
-    '10 秒',
+    '10 MB',
+    '30 秒',
+    'DeepSeek 内置语音',
+    '系统通知关闭或 DeepSeek Harness 在前台时不弹窗、不朗读',
     '<DSH_HOME>/dsh-notify/sounds/',
     'textToSpeech',
     '按提交给 DeepSeek 语音合成接口的字符计费',

@@ -14,16 +14,12 @@ window.__ModuleLoader__.load({
       completed: '任务完成',
       interrupted: '任务中断',
       popup: '系统通知',
-      popupHint: '关闭后只保留提示音。',
-      notificationsAllowed: '系统通知权限：已允许',
-      notificationsPrompt: '系统通知权限：未授权',
-      notificationsDenied: '系统通知权限：已拒绝',
-      notificationsUnavailable: '系统通知：不可用',
-      enableNotifications: '启用系统通知',
-      notificationsPromptHint: '点击「启用系统通知」后，浏览器才会弹出通知。',
-      notificationsDeniedHint: '请在浏览器的站点设置中重新允许本页面的通知权限。',
-      notificationsInsecureHint: '当前页面无法使用系统通知：请通过 HTTPS 或 localhost 访问。',
-      notificationsUnsupportedHint: '当前浏览器不支持系统通知，将只保留提示音。',
+      popupHint: '开启后，当 DeepSeek Harness 不在前台时，通过「系统通知」弹窗显示任务摘要。',
+      notificationsPrompt: '未授权：系统通知尚未获得授权，请点击「允许通知」完成授权。',
+      notificationsDeniedHint: '不可用：系统通知权限已被浏览器拒绝，请在浏览器站点设置中重新允许。',
+      notificationsInsecureHint: '不可用：当前页面无法使用系统通知，请通过 HTTPS 或 localhost 访问。',
+      notificationsUnsupportedHint: '不可用：当前浏览器不支持系统通知。',
+      enableNotifications: '允许通知',
       colSound: '音效',
       sound: '音效',
       soundDefault: '默认音效',
@@ -31,29 +27,21 @@ window.__ModuleLoader__.load({
       soundReset: '恢复默认',
       soundAudition: '试听',
       soundUploadFailed: '音效上传失败，请重试。',
-      soundTooLarge: '文件超过 2 MiB 限制。',
-      soundTooLong: '音频超过 10 秒限制。',
+      soundTooLarge: '文件超过 10 MB 限制。',
+      soundTooLong: '音频超过 30 秒限制。',
       soundUnsupported: '仅支持 MP3、WAV 音频文件。',
       soundInvalid: '无法解码该音频文件。',
       soundMissing: '自定义音效不可用，已回退默认音效。',
-      soundHelp: '支持 MP3 / WAV，≤ 2 MiB，≤ 10 秒；保存后生效。',
-      soundCurrent: '当前：',
+      soundHelp: '支持 MP3 / WAV，≤ 10 MB，≤ 30 秒；保存后生效。',
       voiceTitle: '语音朗读',
-      voiceMaster: '朗读通知摘要',
-      voiceMasterHint: '使用内置朗读的同一语音服务，按提交字符计费；摘要会发送到 DeepSeek 语音合成服务，并在浏览器所在设备播放。',
-      voiceKindToggle: '朗读摘要',
-      voiceStatusLoading: '语音服务状态：读取中…',
-      voiceAvailable: '语音服务：可用（音色 {voice}{rate}）',
-      voiceSignIn: '语音服务：需要登录 DeepSeek 账号或 API Key',
-      voiceServiceOff: '语音服务：未启用内置「语音朗读」或服务不可用',
-      voiceRateLimited: '语音服务：请求过于频繁，请稍后再试',
-      voiceQuota: '语音服务：额度不足',
-      voiceFailed: '语音服务不可用：{reason}',
-      voiceTest: '试听语音',
-      voiceTesting: '正在合成试听语音…',
-      voiceTestUnavailable: '当前无法试听语音。',
-      voiceTestFailed: '语音试听失败：{reason}',
+      voiceMasterHint: '开启后，当「系统通知」弹窗触发后，通过 DeepSeek 内置语音播报任务摘要。需启用「语音朗读」插件。',
+      voiceSignIn: '不可用：需登录 DeepSeek 账号或配置 API Key。',
+      voiceServiceOff: '不可用：需启用「语音朗读」插件，或语音服务当前不可用。',
+      voiceRateLimited: '不可用：语音服务请求过于频繁，请稍后再试。',
+      voiceQuota: '不可用：DeepSeek 语音额度不足。',
+      voiceFailed: '不可用：DeepSeek 内置语音暂不可用（{reason}）。',
       volume: '音量',
+      volumeHint: '音效与语音共用此设置',
       timing: '提醒节奏',
       colState: '状态',
       colInterval: '重复间隔（秒）',
@@ -79,16 +67,12 @@ window.__ModuleLoader__.load({
       completed: 'Task completed',
       interrupted: 'Task interrupted',
       popup: 'System notifications',
-      popupHint: 'Turn off to keep sound only.',
-      notificationsAllowed: 'System notifications: allowed',
-      notificationsPrompt: 'System notifications: not granted',
-      notificationsDenied: 'System notifications: denied',
-      notificationsUnavailable: 'System notifications: unavailable',
-      enableNotifications: 'Enable system notifications',
-      notificationsPromptHint: 'Click "Enable system notifications" to allow browser notifications.',
-      notificationsDeniedHint: 'Allow notifications for this site again in the browser site settings.',
-      notificationsInsecureHint: 'System notifications are unavailable on this page: open it via HTTPS or localhost.',
-      notificationsUnsupportedHint: 'This browser does not support system notifications. Sound will still play.',
+      popupHint: 'When enabled, shows the task summary in a system notification while DeepSeek Harness is not in the foreground.',
+      notificationsPrompt: 'Not authorized: system notifications are not allowed yet. Click "Allow notifications" to authorize.',
+      notificationsDeniedHint: 'Unavailable: system notifications are blocked by the browser. Allow them again in the browser site settings.',
+      notificationsInsecureHint: 'Unavailable: system notifications cannot be used on this page. Open it via HTTPS or localhost.',
+      notificationsUnsupportedHint: 'Unavailable: this browser does not support system notifications.',
+      enableNotifications: 'Allow notifications',
       colSound: 'Sound',
       sound: 'Sound',
       soundDefault: 'Default sound',
@@ -96,29 +80,21 @@ window.__ModuleLoader__.load({
       soundReset: 'Restore default',
       soundAudition: 'Preview',
       soundUploadFailed: 'Sound upload failed. Try again.',
-      soundTooLarge: 'The file exceeds the 2 MiB limit.',
-      soundTooLong: 'The audio exceeds the 10 second limit.',
+      soundTooLarge: 'The file exceeds the 10 MB limit.',
+      soundTooLong: 'The audio exceeds the 30 second limit.',
       soundUnsupported: 'Only MP3 and WAV audio files are supported.',
       soundInvalid: 'The audio file could not be decoded.',
       soundMissing: 'The custom sound is unavailable; the default sound is used.',
-      soundHelp: 'MP3 / WAV, up to 2 MiB and 10 seconds; saved settings take effect after Save.',
-      soundCurrent: 'Current: ',
+      soundHelp: 'MP3 / WAV, up to 10 MB and 30 seconds; saved settings take effect after Save.',
       voiceTitle: 'Voice reading',
-      voiceMaster: 'Read notification summaries aloud',
-      voiceMasterHint: 'Uses the same voice service as built-in read-aloud and is billed per submitted character; summaries are sent to DeepSeek speech synthesis and played on the browser device.',
-      voiceKindToggle: 'Read summary',
-      voiceStatusLoading: 'Voice service status: loading…',
-      voiceAvailable: 'Voice service: available (voice {voice}{rate})',
-      voiceSignIn: 'Voice service: sign in to a DeepSeek account or configure an API Key',
-      voiceServiceOff: 'Voice service: built-in read-aloud is not enabled or the service is unavailable',
-      voiceRateLimited: 'Voice service: rate limited; try again later',
-      voiceQuota: 'Voice service: quota exceeded',
-      voiceFailed: 'Voice service unavailable: {reason}',
-      voiceTest: 'Preview voice',
-      voiceTesting: 'Synthesizing preview…',
-      voiceTestUnavailable: 'Voice preview is unavailable.',
-      voiceTestFailed: 'Voice preview failed: {reason}',
+      voiceMasterHint: 'When enabled, reads the task summary through DeepSeek built-in voice after a system notification popup is triggered. Requires the built-in "Read Aloud" plugin.',
+      voiceSignIn: 'Unavailable: sign in to a DeepSeek account or configure an API Key.',
+      voiceServiceOff: 'Unavailable: enable the "Read Aloud" plugin, or the voice service is unavailable.',
+      voiceRateLimited: 'Unavailable: the voice service is rate limited; try again later.',
+      voiceQuota: 'Unavailable: DeepSeek speech quota exceeded.',
+      voiceFailed: 'Unavailable: DeepSeek built-in voice is unavailable ({reason}).',
       volume: 'Volume',
+      volumeHint: 'Shared by sounds and voice reading',
       timing: 'Reminder rhythm',
       colState: 'State',
       colInterval: 'Repeat interval (s)',
@@ -161,8 +137,8 @@ window.__ModuleLoader__.load({
     const ASSETS_PATH = '__dsh-notify/assets'
     const SPEECH_PATH = '__dsh-notify/speech'
     const SPEECH_STATUS_PATH = '__dsh-notify/speech/status'
-    const MAX_ASSET_BYTES = 2 * 1024 * 1024
-    const MAX_ASSET_DURATION_SECONDS = 10
+    const MAX_ASSET_BYTES = 10 * 1024 * 1024
+    const MAX_ASSET_DURATION_SECONDS = 30
     const SPEECH_WAIT_MS = 8000
     const PRIMARY_LOCK = 'dsh-notify-primary'
 
@@ -368,9 +344,9 @@ window.__ModuleLoader__.load({
     const TIMING_KEYS = Object.keys(TIMING_SPEC)
     const DEFAULT_TIMINGS = Object.fromEntries(TIMING_KEYS.map((key) => [key, TIMING_SPEC[key].fallback]))
     const RHYTHM_ROWS = [
-      { kind: 'waiting', intervalKey: 'waitInterval', rateKey: 'waitRate', extraKey: 'waitExtraGroups', soundKey: 'waitingSound', voiceKey: 'waitingVoice' },
-      { kind: 'completed', intervalKey: 'doneInterval', rateKey: 'doneRate', extraKey: 'doneExtraGroups', soundKey: 'completedSound', voiceKey: 'completedVoice' },
-      { kind: 'interrupted', intervalKey: 'interruptedInterval', rateKey: 'interruptedRate', extraKey: 'interruptedExtraGroups', soundKey: 'interruptedSound', voiceKey: 'interruptedVoice' },
+      { kind: 'waiting', intervalKey: 'waitInterval', rateKey: 'waitRate', extraKey: 'waitExtraGroups', soundKey: 'waitingSound' },
+      { kind: 'completed', intervalKey: 'doneInterval', rateKey: 'doneRate', extraKey: 'doneExtraGroups', soundKey: 'completedSound' },
+      { kind: 'interrupted', intervalKey: 'interruptedInterval', rateKey: 'interruptedRate', extraKey: 'interruptedExtraGroups', soundKey: 'interruptedSound' },
     ]
     const FIELD_COLUMN = {
       waitInterval: 'colInterval', waitRate: 'colRate', waitExtraGroups: 'colExtra',
@@ -429,55 +405,57 @@ window.__ModuleLoader__.load({
       }
       .dsh-notify-switch[aria-checked="false"] .dsh-notify-switch-thumb { background: var(--dsw-alias-switch-thumb); }
       .dsh-notify-switch[aria-checked="true"] .dsh-notify-switch-thumb { transform: translateX(16px); }
-      .dsh-notify-rhythm { container-type: inline-size; display: flex; flex-direction: column; }
-      .dsh-notify-rhythm-head, .dsh-notify-rhythm-row {
-        display: grid; grid-template-columns: minmax(76px, 0.9fr) repeat(3, minmax(0, 1fr)) auto auto;
-        column-gap: 12px; align-items: center;
+      .dsh-notify-settings { display: flex; flex-direction: column; gap: 24px; max-width: 760px; }
+      .dsh-notify-card {
+        background: var(--dsw-alias-bg-layer-2, transparent);
+        border: 0.5px solid var(--dsw-alias-border-l2);
+        border-radius: 12px; padding: 0 18px;
       }
-      .dsh-notify-rhythm-head { align-items: end; padding: 8px 0 6px; }
-      .dsh-notify-rhythm-head > span {
-        font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary);
+      .dsh-notify-setting-row {
+        display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 16px 0;
       }
-      .dsh-notify-rhythm-row {
-        row-gap: 4px; padding: 12px 0 10px; border-top: 0.5px solid var(--dsw-alias-border-l2);
+      .dsh-notify-setting-row + .dsh-notify-setting-row,
+      .dsh-notify-setting-row + .dsh-notify-volume-row { border-top: 0.5px solid var(--dsw-alias-border-l2); }
+      .dsh-notify-setting-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+      .dsh-notify-setting-title { font-size: 13px; font-weight: 500; line-height: 20px; color: var(--dsw-alias-label-primary); }
+      .dsh-notify-setting-desc { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+      .dsh-notify-status {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        margin-top: 2px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary);
       }
-      .dsh-notify-rhythm-state {
-        font-size: 13px; font-weight: 500; line-height: 20px; color: var(--dsw-alias-label-primary);
+      .dsh-notify-small { height: 28px; padding: 0 10px; font-size: 12px; }
+      .dsh-notify-volume-row { display: flex; flex-direction: column; gap: 8px; padding: 16px 0; }
+      .dsh-notify-volume-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+      .dsh-notify-volume-value { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
+      .dsh-notify-section { display: flex; flex-direction: column; gap: 10px; }
+      .dsh-notify-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
+      .dsh-notify-section-title { margin: 0; font-size: 14px; font-weight: 500; line-height: 20px; color: var(--dsw-alias-label-primary); }
+      .dsh-notify-section-desc { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+      .dsh-notify-rhythm { container-type: inline-size; display: flex; flex-direction: column; gap: 10px; }
+      .dsh-notify-state {
+        display: flex; flex-direction: column; gap: 10px;
+        padding: 14px 16px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 12px;
+        background: var(--dsw-alias-bg-layer-2, transparent);
       }
+      .dsh-notify-state-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .dsh-notify-state-title { font-size: 13px; font-weight: 500; line-height: 20px; color: var(--dsw-alias-label-primary); }
+      .dsh-notify-state-actions { display: flex; align-items: center; gap: 8px; }
+      .dsh-notify-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
       .dsh-notify-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-      .dsh-notify-field-label { display: none; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
-      .dsh-notify-rhythm-summary {
-        grid-column: 1 / -1; margin-top: 2px; font-size: 12px; line-height: 18px;
-        color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere;
-      }
-      .dsh-notify-rhythm-summary[data-error="true"] { color: var(--dsw-alias-state-error-primary); }
-      .dsh-notify-rhythm-sound { justify-self: start; }
-      .dsh-notify-rhythm-test { justify-self: start; }
-      .dsh-notify-rhythm-panel { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; padding: 8px 0 2px; }
-      .dsh-notify-sound-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-      .dsh-notify-sound-current { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
-      .dsh-notify-sound-help { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+      .dsh-notify-field-label { display: block; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-tertiary); }
+      .dsh-notify-state .dsh-notify-input { max-width: none; height: 32px; }
+      .dsh-notify-state-summary { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+      .dsh-notify-state-summary[data-error="true"] { color: var(--dsw-alias-state-error-primary); }
+      .dsh-notify-sound-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .dsh-notify-sound-label { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+      .dsh-notify-sound-name { flex: 1; min-width: 80px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
+      .dsh-notify-sound-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .dsh-notify-sound-message { font-size: 12px; line-height: 18px; color: var(--dsw-alias-state-error-primary); }
       .dsh-notify-sound-upload { position: relative; overflow: hidden; }
-      .dsh-notify-permission { display: flex; flex-direction: column; gap: 4px; padding: 8px 0 12px; }
-      .dsh-notify-permission-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-      .dsh-notify-permission-status { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
-      .dsh-notify-permission-hint { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
-      .dsh-notify-voice-status { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); padding: 4px 0 8px; }
-      .dsh-notify-voice-kinds { display: flex; gap: 16px; flex-wrap: wrap; padding: 4px 0 10px; }
-      .dsh-notify-voice-kind { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
-      .dsh-notify-voice-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 4px 0 8px; }
-      .dsh-notify-voice-message { font-size: 12px; line-height: 18px; color: var(--dsw-alias-state-error-primary); }
-      @container (max-width: 560px) {
-        .dsh-notify-rhythm-head { display: none; }
-        .dsh-notify-rhythm-row { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; row-gap: 8px; padding: 14px 0 12px; }
-        .dsh-notify-rhythm-state { grid-column: 1 / -2; grid-row: 1; }
-        .dsh-notify-rhythm-test { grid-column: -2 / -1; grid-row: 1; justify-self: end; }
-        .dsh-notify-field-label { display: block; }
-        .dsh-notify-input { max-width: none; }
-        .dsh-notify-rhythm-summary { grid-column: 1 / -1; grid-row: 3; }
-        .dsh-notify-rhythm-sound { grid-column: 1 / -1; grid-row: 4; justify-self: start; }
-        .dsh-notify-rhythm-panel { grid-column: 1 / -1; grid-row: 5; }
+      .dsh-notify-range { flex: 1; min-width: 0; width: 100%; max-width: none; margin: 0; accent-color: var(--dsw-alias-brand-primary); }
+      .dsh-notify-footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+      @container (max-width: 460px) {
+        .dsh-notify-fields { grid-template-columns: 1fr; }
       }
       @media (prefers-reduced-motion: reduce) {
         .dsh-notify-button, .dsh-notify-input, .dsh-notify-switch-thumb { transition: none; }
@@ -527,10 +505,10 @@ window.__ModuleLoader__.load({
       const starts = Array.from({ length: groups }, (_, index) => index * timings[row.intervalKey])
       const rate = timings[row.rateKey]
       if (zh) {
-        return `第 ${starts.join('、')} 秒开始一组 · 每组响 ${rate} 次 · 共 ${groups} 组`
+        return `第 ${starts.join('、')} 秒起响 · 每组 ${rate} 次 · 共 ${groups} 组`
       }
       const startText = starts.map((seconds) => `${seconds}s`).join(', ')
-      return `Groups start at ${startText} · ${rate} ${rate === 1 ? 'play' : 'plays'} per group · ${groups} ${groups === 1 ? 'group' : 'groups'} total`
+      return `Starts at ${startText} · ${rate} per group · ${groups} ${groups === 1 ? 'group' : 'groups'}`
     }
 
     // ---------------------------------------------------------------------
@@ -967,6 +945,8 @@ window.__ModuleLoader__.load({
       previewKind = kind
       notifyPreviewChanged()
       const t = readTimings(timings)
+      const groups = t[row.extraKey] + 1
+      const v = volumeGain(volume)
       let assetBuffer = null
       if (assetId) {
         try {
@@ -977,16 +957,8 @@ window.__ModuleLoader__.load({
         }
         if (generation !== previewGeneration) return
       }
-      const start = ctx.currentTime + 0.04
-      previewNodes = []
-      addPattern(ctx, previewNodes, kind, volume, start, t, audioOutput.input, assetBuffer)
-      if (!previewNodes.length) {
-        previewKind = null
-        notifyPreviewChanged()
-        return
-      }
-      const waitNodes = () => new Promise((resolve) => {
-        if (generation !== previewGeneration) { resolve(); return }
+      const waitNodes = (nodes) => new Promise((resolve) => {
+        if (generation !== previewGeneration || !nodes.length) { resolve(); return }
         let done = false
         let timer = null
         const settle = () => {
@@ -997,46 +969,58 @@ window.__ModuleLoader__.load({
           resolve()
         }
         previewSettle = settle
-        try { previewNodes[previewNodes.length - 1].onended = settle } catch {}
-        timer = setTimeout(settle, Math.ceil(Math.max(0, maxNodeEnd(previewNodes) - ctx.currentTime) * 1000) + 300)
+        try { nodes[nodes.length - 1].onended = settle } catch {}
+        timer = setTimeout(settle, Math.ceil(Math.max(0, maxNodeEnd(nodes) - ctx.currentTime) * 1000) + 300)
         timer.unref?.()
       })
-      await waitNodes()
-      if (generation !== previewGeneration) return
-      if (voiceOn) {
+      const playTestSpeech = async () => {
         try {
           const wav = await fetchSpeechAudio({ test: zh ? 'zh' : 'en' })
           if (generation !== previewGeneration) return
           const buffer = await decodeAudioBuffer(ctx, wav.slice(0))
-          if (buffer && generation === previewGeneration) {
-            const source = ctx.createBufferSource()
-            source.buffer = buffer
-            const gain = ctx.createGain()
-            gain.gain.value = volumeGain(volume)
-            source.connect(gain)
-            gain.connect(audioOutput.input)
-            const when = ctx.currentTime + 0.02
-            source.dshNotifyEnd = when + (Number(buffer.duration) || 0)
-            previewNodes = [source]
-            source.start(when)
-            await new Promise((resolve) => {
-              if (generation !== previewGeneration) { resolve(); return }
-              let done = false
-              let timer = null
-              const settle = () => {
-                if (done) return
-                done = true
-                if (timer) clearTimeout(timer)
-                previewSettle = null
-                resolve()
-              }
-              previewSettle = settle
-              source.onended = settle
-              timer = setTimeout(settle, Math.ceil(Math.max(0, source.dshNotifyEnd - ctx.currentTime) * 1000) + 300)
-              timer.unref?.()
-            })
-          }
+          if (!buffer || generation !== previewGeneration) return
+          const source = ctx.createBufferSource()
+          source.buffer = buffer
+          const gain = ctx.createGain()
+          gain.gain.value = v
+          source.connect(gain)
+          gain.connect(audioOutput.input)
+          const when = ctx.currentTime + 0.02
+          source.dshNotifyEnd = when + (Number(buffer.duration) || 0)
+          previewNodes = [source]
+          source.start(when)
+          await waitNodes(previewNodes)
         } catch {}
+      }
+      if (!voiceOn) {
+        previewNodes = []
+        addPattern(ctx, previewNodes, kind, volume, ctx.currentTime + 0.04, t, audioOutput.input, assetBuffer)
+        if (!previewNodes.length) {
+          previewKind = null
+          notifyPreviewChanged()
+          return
+        }
+        await waitNodes(previewNodes)
+      } else {
+        previewNodes = []
+        addGroup(ctx, previewNodes, kind, v, ctx.currentTime + 0.04, t[row.rateKey], audioOutput.input, assetBuffer)
+        if (!previewNodes.length) {
+          previewKind = null
+          notifyPreviewChanged()
+          return
+        }
+        await waitNodes(previewNodes)
+        if (generation !== previewGeneration) return
+        await playTestSpeech()
+        if (generation !== previewGeneration) return
+        if (groups > 1) {
+          previewNodes = []
+          const start = ctx.currentTime + 0.04
+          for (let group = 1; group < groups; group += 1) {
+            addGroup(ctx, previewNodes, kind, v, start + (group - 1) * t[row.intervalKey], t[row.rateKey], audioOutput.input, assetBuffer)
+          }
+          if (previewNodes.length) await waitNodes(previewNodes)
+        }
       }
       if (generation !== previewGeneration) return
       previewKind = null
@@ -1167,17 +1151,12 @@ window.__ModuleLoader__.load({
         ready && typeof value[row.soundKey] === 'string' ? value[row.soundKey] : '',
       ]))
       const persistedVoice = ready ? value.voice === true : false
-      const persistedVoiceKinds = Object.fromEntries(RHYTHM_ROWS.map((row) => [
-        row.voiceKey,
-        ready ? value[row.voiceKey] !== false : true,
-      ]))
       const savedSignature = [
         persistedPopup ? '1' : '0',
         persistedVolume,
         ...TIMING_KEYS.map((key) => persistedTimings[key]),
         ...RHYTHM_ROWS.map((row) => persistedSounds[row.soundKey]),
         persistedVoice ? '1' : '0',
-        ...RHYTHM_ROWS.map((row) => (persistedVoiceKinds[row.voiceKey] ? '1' : '0')),
       ].join('|')
       const [draftPopup, setDraftPopup] = React.useState(persistedPopup)
       const [draftVolume, setDraftVolume] = React.useState(persistedVolume)
@@ -1190,14 +1169,10 @@ window.__ModuleLoader__.load({
       const [previewing, setPreviewing] = React.useState(previewKind)
       const [soundDrafts, setSoundDrafts] = React.useState(persistedSounds)
       const [draftVoice, setDraftVoice] = React.useState(persistedVoice)
-      const [voiceKindDrafts, setVoiceKindDrafts] = React.useState(persistedVoiceKinds)
       const [assets, setAssets] = React.useState([])
-      const [soundPanelKind, setSoundPanelKind] = React.useState(null)
       const [soundMessage, setSoundMessage] = React.useState({ kind: null, text: '' })
       const [uploading, setUploading] = React.useState(false)
       const [voiceStatus, setVoiceStatus] = React.useState(null)
-      const [voiceMessage, setVoiceMessage] = React.useState('')
-      const [testingVoice, setTestingVoice] = React.useState(false)
 
       React.useEffect(() => {
         const next = {}
@@ -1205,15 +1180,8 @@ window.__ModuleLoader__.load({
         setDraftPopup(persistedPopup)
         setDraftVolume(persistedVolume)
         setTimingDrafts(next)
-        const nextSounds = {}
-        const nextVoiceKinds = {}
-        for (const row of RHYTHM_ROWS) {
-          nextSounds[row.soundKey] = persistedSounds[row.soundKey]
-          nextVoiceKinds[row.voiceKey] = persistedVoiceKinds[row.voiceKey]
-        }
-        setSoundDrafts(nextSounds)
+        setSoundDrafts(persistedSounds)
         setDraftVoice(persistedVoice)
-        setVoiceKindDrafts(nextVoiceKinds)
         setSaveStatus((current) => current === 'saved' ? 'saved' : 'idle')
       }, [savedSignature])
 
@@ -1272,7 +1240,6 @@ window.__ModuleLoader__.load({
         || TIMING_KEYS.some((key) => draftTimings[key] !== persistedTimings[key])
         || RHYTHM_ROWS.some((row) => soundDrafts[row.soundKey] !== persistedSounds[row.soundKey])
         || draftVoice !== persistedVoice
-        || RHYTHM_ROWS.some((row) => voiceKindDrafts[row.voiceKey] !== persistedVoiceKinds[row.voiceKey])
       const busy = saveStatus === 'saving'
       const controlsDisabled = !writable || busy
 
@@ -1284,8 +1251,8 @@ window.__ModuleLoader__.load({
         setTimingDrafts((current) => ({ ...current, [key]: text }))
         setSaveStatus('idle')
       }
-      const editSound = (key, value) => {
-        setSoundDrafts((current) => ({ ...current, [key]: value }))
+      const editSound = (key, text) => {
+        setSoundDrafts((current) => ({ ...current, [key]: text }))
         setSaveStatus('idle')
       }
       const saveDraft = async () => {
@@ -1302,11 +1269,6 @@ window.__ModuleLoader__.load({
           }
         }
         if (draftVoice !== persistedVoice) ops.push({ op: 'set', path: ['voice'], value: draftVoice })
-        for (const row of RHYTHM_ROWS) {
-          if (voiceKindDrafts[row.voiceKey] !== persistedVoiceKinds[row.voiceKey]) {
-            ops.push({ op: 'set', path: [row.voiceKey], value: voiceKindDrafts[row.voiceKey] })
-          }
-        }
         if (!ops.length) return
         setSaveStatus('saving')
         try {
@@ -1324,7 +1286,7 @@ window.__ModuleLoader__.load({
         }
         const row = RHYTHM_ROWS.find((entry) => entry.kind === kind)
         const soundId = row ? soundDrafts[row.soundKey] : ''
-        const voiceOn = row ? (draftVoice && voiceKindDrafts[row.voiceKey]) : false
+        const voiceOn = draftVoice && draftPopup && voiceStatus?.available !== false
         if (typeof runEffectTest === 'function') runEffectTest(kind, draftVolume, draftTimings, draftPopup, soundId, voiceOn)
         else previewSound(kind, draftVolume, draftTimings, soundId, voiceOn)
       }
@@ -1377,32 +1339,6 @@ window.__ModuleLoader__.load({
           setUploading(false)
         }
       }
-      const runVoiceTest = async () => {
-        if (!voiceStatus?.available || !(draftVolume > 0)) {
-          setVoiceMessage(STR.voiceTestUnavailable)
-          return
-        }
-        setTestingVoice(true)
-        setVoiceMessage('')
-        try {
-          const ctx = ensureAudio()
-          if (!ctx) throw new Error('audio-unavailable')
-          const wav = await fetchSpeechAudio({ test: zh ? 'zh' : 'en' })
-          const buffer = await decodeAudioBuffer(ctx, wav.slice(0))
-          if (!buffer) throw new Error('decode-failed')
-          const source = ctx.createBufferSource()
-          source.buffer = buffer
-          const gain = ctx.createGain()
-          gain.gain.value = volumeGain(draftVolume)
-          source.connect(gain)
-          gain.connect(audioOutput.input)
-          source.start(ctx.currentTime + 0.02)
-        } catch (error) {
-          setVoiceMessage(STR.voiceTestFailed.replace('{reason}', String(error?.message || 'service-error')))
-        } finally {
-          setTestingVoice(false)
-        }
-      }
       const timingInput = (row, fieldKey, label, fieldValue, invalidField) => h('input', {
         key: 'input',
         type: 'number',
@@ -1431,97 +1367,93 @@ window.__ModuleLoader__.load({
       else if (saveStatus === 'saved') statusText = STR.saved
       else if (dirty) statusText = STR.unsaved
       const saveDisabled = !writable || busy || invalid || !dirty
-      const notificationPermissionText = notificationState.status === 'granted'
-        ? STR.notificationsAllowed
-        : notificationState.status === 'prompt'
-          ? STR.notificationsPrompt
-          : notificationState.status === 'denied'
-            ? STR.notificationsDenied
-            : STR.notificationsUnavailable
-      const notificationGuidance = notificationState.status === 'prompt'
-        ? STR.notificationsPromptHint
-        : notificationState.status === 'denied'
-          ? STR.notificationsDeniedHint
-          : notificationState.status === 'insecure'
-            ? STR.notificationsInsecureHint
-            : notificationState.status === 'unsupported'
-              ? STR.notificationsUnsupportedHint
-              : ''
-      let voiceStatusText = STR.voiceStatusLoading
-      if (voiceStatus) {
-        if (voiceStatus.available) {
-          const voice = voiceStatus.voice || 'default'
-          const sampleRate = Number(voiceStatus.sampleRate)
-          const rate = sampleRate > 0 ? `, ${Math.round(sampleRate / 100) / 10} kHz` : ''
-          voiceStatusText = STR.voiceAvailable.replace('{voice}', voice).replace('{rate}', rate)
-        } else {
-          const reason = voiceStatus.reason || 'service-unavailable'
-          if (reason === 'sign-in-required') voiceStatusText = STR.voiceSignIn
-          else if (reason === 'service-unavailable') voiceStatusText = STR.voiceServiceOff
-          else if (reason === 'rate-limited') voiceStatusText = STR.voiceRateLimited
-          else if (reason === 'quota-exceeded') voiceStatusText = STR.voiceQuota
-          else voiceStatusText = STR.voiceFailed.replace('{reason}', reason)
-        }
+
+      let notificationNotice = ''
+      if (notificationState.status === 'prompt') notificationNotice = STR.notificationsPrompt
+      else if (notificationState.status === 'denied') notificationNotice = STR.notificationsDeniedHint
+      else if (notificationState.status === 'insecure') notificationNotice = STR.notificationsInsecureHint
+      else if (notificationState.status === 'unsupported') notificationNotice = STR.notificationsUnsupportedHint
+
+      let voiceNotice = ''
+      if (draftVoice && voiceStatus && !voiceStatus.available) {
+        const reason = voiceStatus.reason || 'service-unavailable'
+        if (reason === 'sign-in-required') voiceNotice = STR.voiceSignIn
+        else if (reason === 'service-unavailable') voiceNotice = STR.voiceServiceOff
+        else if (reason === 'rate-limited') voiceNotice = STR.voiceRateLimited
+        else if (reason === 'quota-exceeded') voiceNotice = STR.voiceQuota
+        else voiceNotice = STR.voiceFailed.replace('{reason}', reason)
       }
 
-      return h('div', { className: 'dsh-notify-settings', style: { display: 'flex', flexDirection: 'column', maxWidth: '720px' } }, [
+      return h('div', { className: 'dsh-notify-settings' }, [
         h('style', { key: 'styles' }, STYLES),
         writable ? null : h('p', {
           key: 'readonly', role: 'status',
-          style: { margin: '0 0 12px', fontSize: '12px', lineHeight: '1.5', color: 'var(--dsw-alias-label-tertiary)' },
+          style: { margin: 0, fontSize: '12px', lineHeight: '1.5', color: 'var(--dsw-alias-label-tertiary)' },
         }, STR.readOnly),
-        h(Section, { key: 'notifications' }, [
-          h(Row, {
-            key: 'row',
-            title: STR.popup, description: STR.popupHint,
-          }, h(Toggle, {
-            checked: draftPopup,
-            label: STR.popup,
-            disabled: controlsDisabled,
-            onChange: (checked) => {
-              setDraftPopup(checked)
-              setSaveStatus('idle')
-            },
-          })),
-          h('div', { key: 'permission', className: 'dsh-notify-permission' }, [
-            h('div', { key: 'line', className: 'dsh-notify-permission-line' }, [
-              h('span', { key: 'status', className: 'dsh-notify-permission-status' }, notificationPermissionText),
-              notificationState.status === 'prompt' ? h(Button, {
-                key: 'enable',
-                onClick: () => { requestNotificationPermission() },
-              }, STR.enableNotifications) : null,
+        h('section', { key: 'basics', className: 'dsh-notify-card' }, [
+          h('div', { key: 'notify', className: 'dsh-notify-setting-row' }, [
+            h('div', { key: 'text', className: 'dsh-notify-setting-text' }, [
+              h('div', { key: 'title', className: 'dsh-notify-setting-title' }, STR.popup),
+              h('div', { key: 'desc', className: 'dsh-notify-setting-desc' }, STR.popupHint),
+              notificationNotice ? h('div', { key: 'notice', className: 'dsh-notify-status', role: 'status' }, [
+                h('span', { key: 'text' }, notificationNotice),
+                notificationState.status === 'prompt' ? h(Button, {
+                  key: 'allow',
+                  className: 'dsh-notify-small',
+                  onClick: () => { requestNotificationPermission() },
+                }, STR.enableNotifications) : null,
+              ]) : null,
             ]),
-            notificationGuidance
-              ? h('div', { key: 'hint', className: 'dsh-notify-permission-hint' }, notificationGuidance)
-              : null,
+            h(Toggle, {
+              key: 'toggle',
+              checked: draftPopup,
+              label: STR.popup,
+              disabled: controlsDisabled,
+              onChange: (checked) => {
+                setDraftPopup(checked)
+                setSaveStatus('idle')
+              },
+            }),
+          ]),
+          h('div', { key: 'voice', className: 'dsh-notify-setting-row' }, [
+            h('div', { key: 'text', className: 'dsh-notify-setting-text' }, [
+              h('div', { key: 'title', className: 'dsh-notify-setting-title' }, STR.voiceTitle),
+              h('div', { key: 'desc', className: 'dsh-notify-setting-desc' }, STR.voiceMasterHint),
+              voiceNotice ? h('div', { key: 'notice', className: 'dsh-notify-status', role: 'status' }, voiceNotice) : null,
+            ]),
+            h(Toggle, {
+              key: 'toggle',
+              checked: draftVoice,
+              label: STR.voiceTitle,
+              disabled: controlsDisabled,
+              onChange: (checked) => {
+                setDraftVoice(checked)
+                setSaveStatus('idle')
+              },
+            }),
+          ]),
+          h('div', { key: 'volume', className: 'dsh-notify-volume-row' }, [
+            h('div', { key: 'head', className: 'dsh-notify-volume-head' }, [
+              h('span', { key: 'label', className: 'dsh-notify-setting-title' }, STR.volume),
+              h('span', { key: 'value', className: 'dsh-notify-volume-value' }, `${draftVolume}%`),
+            ]),
+            h('input', {
+              key: 'range',
+              type: 'range', className: 'dsh-notify-range', min: 0, max: 100, step: 5,
+              value: draftVolume, disabled: controlsDisabled, 'aria-label': STR.volume,
+              onChange: (event) => editVolume(event.target.value),
+            }),
+            h('div', { key: 'hint', className: 'dsh-notify-setting-desc' }, STR.volumeHint),
           ]),
         ]),
-        h(Section, { key: 'volume', title: STR.volume }, h('div', {
-          style: { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0' },
-        }, [
-          h('input', {
-            key: 'range',
-            type: 'range', className: 'dsh-notify-range', min: 0, max: 100, step: 5,
-            value: draftVolume, disabled: controlsDisabled, 'aria-label': STR.volume,
-            onChange: (event) => editVolume(event.target.value),
-          }),
-          h('span', {
-            key: 'value',
-            style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)', minWidth: '38px', textAlign: 'right' },
-          }, `${draftVolume}%`),
-        ])),
-        h(Section, { key: 'timing', title: STR.timing }, h('div', { className: 'dsh-notify-rhythm' }, [
-          h('div', { key: 'heading', className: 'dsh-notify-rhythm-head' }, [
-            h('span', { key: 'state' }, STR.colState),
-            h('span', { key: 'interval' }, STR.colInterval),
-            h('span', { key: 'rate' }, STR.colRate),
-            h('span', { key: 'extra' }, STR.colExtra),
-            h('span', { key: 'sound' }, STR.colSound),
-            h('span', { key: 'test' }, STR.colTest),
+        h('section', { key: 'timing', className: 'dsh-notify-section' }, [
+          h('div', { key: 'head', className: 'dsh-notify-section-head' }, [
+            h('h3', { key: 'title', className: 'dsh-notify-section-title' }, STR.timing),
+            h('div', { key: 'desc', className: 'dsh-notify-section-desc' }, STR.soundHelp),
           ]),
-          ...RHYTHM_ROWS.map((row) => {
+          h('div', { key: 'rows', className: 'dsh-notify-rhythm' }, RHYTHM_ROWS.map((row) => {
             const errorText = timingErrorText(row, errors)
-            const voiceOn = draftVoice && voiceKindDrafts[row.voiceKey]
+            const voiceOn = draftVoice && draftPopup
             const quiet = !(draftVolume > 0) && !draftPopup && !voiceOn
             const testDisabled = controlsDisabled || (previewing !== row.kind && (Boolean(errorText) || quiet))
             const field = (key, label, fieldValue, invalidField) => h('label', { key, className: 'dsh-notify-field' }, [
@@ -1532,36 +1464,35 @@ window.__ModuleLoader__.load({
             const selectedAsset = assets.find((asset) => asset.id === soundId)
             const soundName = selectedAsset ? selectedAsset.name : (soundId || STR.soundDefault)
             const issue = soundId ? assetIssues.get(soundId) : null
-            const panelOpen = soundPanelKind === row.kind
-            return h('div', { key: row.kind, className: 'dsh-notify-rhythm-row' }, [
-              h('span', { key: 'state', className: 'dsh-notify-rhythm-state' }, STR[row.kind]),
-              field(row.intervalKey, STR.colInterval, timingDrafts[row.intervalKey], Boolean(errors[row.intervalKey])),
-              field(row.rateKey, STR.colRate, timingDrafts[row.rateKey], Boolean(errors[row.rateKey])),
-              field(row.extraKey, STR.colExtra, timingDrafts[row.extraKey], Boolean(errors[row.extraKey])),
-              h(Button, {
-                key: 'sound',
-                className: 'dsh-notify-rhythm-sound',
-                disabled: controlsDisabled,
-                ariaLabel: `${STR.sound} — ${STR[row.kind]}`,
-                onClick: () => setSoundPanelKind((current) => current === row.kind ? null : row.kind),
-              }, STR.sound),
-              h(Button, {
-                key: 'test',
-                className: 'dsh-notify-rhythm-test',
-                disabled: testDisabled,
-                ariaLabel: `${previewing === row.kind ? STR.stop : STR.play} — ${STR[row.kind]}`,
-                onClick: () => triggerTest(row.kind),
-              }, previewing === row.kind ? STR.stop : STR.play),
+            return h('div', { key: row.kind, className: 'dsh-notify-state' }, [
+              h('div', { key: 'head', className: 'dsh-notify-state-head' }, [
+                h('div', { key: 'title', className: 'dsh-notify-state-title' }, STR[row.kind]),
+                h('div', { key: 'actions', className: 'dsh-notify-state-actions' }, [
+                  h(Button, {
+                    key: 'test',
+                    className: 'dsh-notify-small',
+                    disabled: testDisabled,
+                    ariaLabel: `${previewing === row.kind ? STR.stop : STR.play} — ${STR[row.kind]}`,
+                    onClick: () => triggerTest(row.kind),
+                  }, previewing === row.kind ? STR.stop : STR.play),
+                ]),
+              ]),
+              h('div', { key: 'fields', className: 'dsh-notify-fields' }, [
+                field(row.intervalKey, STR.colInterval, timingDrafts[row.intervalKey], Boolean(errors[row.intervalKey])),
+                field(row.rateKey, STR.colRate, timingDrafts[row.rateKey], Boolean(errors[row.rateKey])),
+                field(row.extraKey, STR.colExtra, timingDrafts[row.extraKey], Boolean(errors[row.extraKey])),
+              ]),
               h('div', {
                 key: 'summary',
-                className: 'dsh-notify-rhythm-summary',
+                className: 'dsh-notify-state-summary',
                 'data-error': errorText ? 'true' : 'false',
                 role: errorText ? 'status' : undefined,
               }, errorText || rhythmSummary(row, draftTimings)),
-              panelOpen ? h('div', { key: 'panel', className: 'dsh-notify-rhythm-panel' }, [
-                h('div', { key: 'current', className: 'dsh-notify-sound-current' }, STR.soundCurrent + soundName),
-                h('div', { key: 'line', className: 'dsh-notify-sound-line' }, [
-                  h('label', { key: 'upload', className: 'dsh-notify-button dsh-notify-sound-upload' }, [
+              h('div', { key: 'sound', className: 'dsh-notify-sound-row' }, [
+                h('span', { key: 'label', className: 'dsh-notify-sound-label' }, STR.sound),
+                h('span', { key: 'name', className: 'dsh-notify-sound-name' }, soundName),
+                h('div', { key: 'actions', className: 'dsh-notify-sound-actions' }, [
+                  h('label', { key: 'upload', className: 'dsh-notify-button dsh-notify-small dsh-notify-sound-upload' }, [
                     STR.soundChange,
                     h('input', {
                       key: 'file',
@@ -1578,67 +1509,28 @@ window.__ModuleLoader__.load({
                   ]),
                   h(Button, {
                     key: 'reset',
+                    className: 'dsh-notify-small',
                     disabled: controlsDisabled || !soundId,
                     onClick: () => editSound(row.soundKey, ''),
                   }, STR.soundReset),
                   h(Button, {
                     key: 'audition',
+                    className: 'dsh-notify-small',
                     disabled: controlsDisabled || !(draftVolume > 0),
                     onClick: () => previewSound(row.kind, draftVolume, draftTimings, soundId, false),
                   }, STR.soundAudition),
                 ]),
-                h('div', { key: 'help', className: 'dsh-notify-sound-help' }, STR.soundHelp),
-                issue ? h('div', { key: 'issue', className: 'dsh-notify-sound-message', role: 'status' }, issue) : null,
-                soundMessage.kind === row.kind && soundMessage.text
-                  ? h('div', { key: 'message', className: 'dsh-notify-sound-message', role: 'status' }, soundMessage.text)
-                  : null,
-              ]) : null,
+              ]),
+              issue ? h('div', { key: 'issue', className: 'dsh-notify-sound-message', role: 'status' }, issue) : null,
+              soundMessage.kind === row.kind && soundMessage.text
+                ? h('div', { key: 'message', className: 'dsh-notify-sound-message', role: 'status' }, soundMessage.text)
+                : null,
             ])
-          }),
-        ])),
-        h(Section, { key: 'voice', title: STR.voiceTitle }, [
-          h(Row, {
-            key: 'master',
-            title: STR.voiceMaster,
-            description: STR.voiceMasterHint,
-          }, h(Toggle, {
-            checked: draftVoice,
-            label: STR.voiceMaster,
-            disabled: controlsDisabled,
-            onChange: (checked) => {
-              setDraftVoice(checked)
-              setSaveStatus('idle')
-            },
           })),
-          h('div', { key: 'status', className: 'dsh-notify-voice-status', role: 'status' }, voiceStatusText),
-          h('div', { key: 'kinds', className: 'dsh-notify-voice-kinds' }, RHYTHM_ROWS.map((row) => h('div', {
-            key: row.kind,
-            className: 'dsh-notify-voice-kind',
-          }, [
-            h('span', { key: 'label' }, STR[row.kind]),
-            h(Toggle, {
-              key: 'toggle',
-              checked: voiceKindDrafts[row.voiceKey],
-              label: `${STR[row.kind]}：${STR.voiceKindToggle}`,
-              disabled: controlsDisabled,
-              onChange: (checked) => {
-                setVoiceKindDrafts((current) => ({ ...current, [row.voiceKey]: checked }))
-                setSaveStatus('idle')
-              },
-            }),
-          ]))),
-          h('div', { key: 'actions', className: 'dsh-notify-voice-actions' }, [
-            h(Button, {
-              key: 'voiceTest',
-              disabled: controlsDisabled || testingVoice || !(voiceStatus?.available) || !(draftVolume > 0),
-              onClick: runVoiceTest,
-            }, testingVoice ? STR.voiceTesting : STR.voiceTest),
-          ]),
-          voiceMessage ? h('div', { key: 'message', className: 'dsh-notify-voice-message', role: 'status' }, voiceMessage) : null,
         ]),
         (writable && (dirty || invalid || saveStatus === 'saved' || saveStatus === 'failed')) ? h('div', {
           key: 'footer',
-          style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '12px', paddingTop: '16px' },
+          className: 'dsh-notify-footer',
         }, [
           h('span', {
             key: 'status', role: 'status',
@@ -1717,8 +1609,9 @@ window.__ModuleLoader__.load({
             if (!leader.isPrimary()) return
             const focused = document.hasFocus()
             const hasSummary = typeof message.summary === 'string' && message.summary.trim().length > 0
-            if (hasSummary && message.popup !== false && !focused) showSystemNote(message)
-            if (hasSummary && message.voice === true && !focused) startSpeechFetch(message.id)
+            const popupShown = hasSummary && message.popup !== false && !focused
+            if (popupShown) showSystemNote(message)
+            if (popupShown && message.voice === true) startSpeechFetch(message.id)
             else cancelSpeechEntry(message.id)
           } else if (message.type === 'resolveWaiting') {
             cancelWaitingSound(message.id)
@@ -1729,7 +1622,7 @@ window.__ModuleLoader__.load({
 
         const runTest = (kind, volume, timings, popup, soundId, voiceOn) => {
           if (disposed || !['waiting', 'completed', 'interrupted'].includes(kind)) return
-          previewSound(kind, volume, timings, soundId, voiceOn === true)
+          previewSound(kind, volume, timings, soundId, voiceOn === true && popup === true)
           if (!popup) return
           const message = {
             id: `test-${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,

@@ -184,14 +184,14 @@ test('dynamic summaries follow the approved wording and update with inputs', () 
   const client = loadClient()
   const defaults = client.readTimings({})
   const [waiting, completed, interrupted] = client.RHYTHM_ROWS
-  assert.equal(client.rhythmSummary(waiting, defaults), '第 0、3、6 秒开始一组 · 每组响 1 次 · 共 3 组')
-  assert.equal(client.rhythmSummary(completed, defaults), '第 0 秒开始一组 · 每组响 1 次 · 共 1 组')
-  assert.equal(client.rhythmSummary(interrupted, defaults), '第 0、2、4 秒开始一组 · 每组响 3 次 · 共 3 组')
+  assert.equal(client.rhythmSummary(waiting, defaults), '第 0、3、6 秒起响 · 每组 1 次 · 共 3 组')
+  assert.equal(client.rhythmSummary(completed, defaults), '第 0 秒起响 · 每组 1 次 · 共 1 组')
+  assert.equal(client.rhythmSummary(interrupted, defaults), '第 0、2、4 秒起响 · 每组 3 次 · 共 3 组')
 
   const edited = client.readTimings({ waitInterval: 2, waitRate: 2, waitExtraGroups: 3 })
-  assert.equal(client.rhythmSummary(waiting, edited), '第 0、2、4、6 秒开始一组 · 每组响 2 次 · 共 4 组')
+  assert.equal(client.rhythmSummary(waiting, edited), '第 0、2、4、6 秒起响 · 每组 2 次 · 共 4 组')
   const single = client.readTimings({ waitExtraGroups: 0 })
-  assert.equal(client.rhythmSummary(waiting, single), '第 0 秒开始一组 · 每组响 1 次 · 共 1 组')
+  assert.equal(client.rhythmSummary(waiting, single), '第 0 秒起响 · 每组 1 次 · 共 1 组')
 })
 
 test('completion supports several groups through the shared editable rhythm model', () => {
@@ -201,7 +201,7 @@ test('completion supports several groups through the shared editable rhythm mode
   const completed = client.readTimings({ doneInterval: 5, doneRate: 2, doneExtraGroups: 2 })
   assert.equal(
     client.rhythmSummary(client.RHYTHM_ROWS[1], completed),
-    '第 0、5、10 秒开始一组 · 每组响 2 次 · 共 3 组',
+    '第 0、5、10 秒起响 · 每组 2 次 · 共 3 组',
   )
   const captured = capture('completed', { doneInterval: 5, doneRate: 2, doneExtraGroups: 2 })
   assert.equal(captured.nodes.length, 24)

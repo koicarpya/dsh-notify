@@ -158,7 +158,6 @@ test('new configuration fields normalize safely with voice disabled by default',
   const defaults = normalizeConfig({})
   assert.deepEqual(defaults.sounds, { waiting: '', completed: '', interrupted: '' })
   assert.equal(defaults.voice, false)
-  assert.deepEqual(defaults.voiceKinds, { waiting: true, completed: true, interrupted: true })
 
   const custom = normalizeConfig({
     waitingSound: ' asset-1 ',
@@ -171,7 +170,7 @@ test('new configuration fields normalize safely with voice disabled by default',
   })
   assert.deepEqual(custom.sounds, { waiting: 'asset-1', completed: '', interrupted: 'asset-2' })
   assert.equal(custom.voice, true)
-  assert.deepEqual(custom.voiceKinds, { waiting: false, completed: true, interrupted: false })
+  assert.equal('voiceKinds' in custom, false)
 })
 
 test('asset routes upload, list, serve, validate, and delete sound files', async () => {
@@ -227,10 +226,10 @@ test('asset routes upload, list, serve, validate, and delete sound files', async
   assert.deepEqual([...icon.body.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
 })
 
-test('voice keeps summary generation alive with popup off and speech reuses a single cached synthesis', async () => {
+test('voice follows the system notification popup and speech reuses a single cached synthesis', async () => {
   const { service, calls } = fakeTts()
   const harness = createHarness(
-    { popup: false, volume: 90, voice: true, waitingVoice: true },
+    { popup: true, volume: 90, voice: true },
     { tts: service },
   )
   const session = {
@@ -244,7 +243,7 @@ test('voice keeps summary generation alive with popup off and speech reuses a si
   })
   const baseline = await harness.events()
   assert.equal(baseline.events[0].type, 'notify')
-  assert.equal(baseline.events[0].popup, false)
+  assert.equal(baseline.events[0].popup, true)
   assert.equal(baseline.events[0].voice, true)
   assert.equal(baseline.events[0].sound, '')
 
@@ -252,7 +251,7 @@ test('voice keeps summary generation alive with popup off and speech reuses a si
   const afterSummary = await harness.events(baseline.cursor)
   const ready = afterSummary.events.find((event) => event.type === 'notifyReady')
   assert.ok(ready)
-  assert.equal(ready.popup, false)
+  assert.equal(ready.popup, true)
   assert.equal(ready.voice, true)
   assert.equal(ready.summary, '任务正在等待确认，请查看。')
 
@@ -299,10 +298,10 @@ test('voice keeps summary generation alive with popup off and speech reuses a si
   assert.equal(unknown.status, 404)
 })
 
-test('with popup and voice off no summary is generated and speech requests fail cleanly', async () => {
+test('with popup off no summary is generated even when voice is on and speech requests fail cleanly', async () => {
   const { service } = fakeTts()
   const harness = createHarness(
-    { popup: false, voice: false },
+    { popup: false, voice: true },
     { tts: service },
   )
   const session = { id: 's2', header: {}, requestHeader: () => ({ config: { provider: 'p', model: 'm' } }) }
@@ -312,6 +311,7 @@ test('with popup and voice off no summary is generated and speech requests fail 
   })
   const baseline = await harness.events()
   assert.deepEqual(baseline.events.map((event) => event.type), ['notify'])
+  assert.equal(baseline.events[0].voice, false)
   await new Promise((resolve) => setTimeout(resolve, 20))
   const later = await harness.events(0)
   assert.equal(later.events.length, 1)
