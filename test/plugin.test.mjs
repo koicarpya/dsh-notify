@@ -15,7 +15,7 @@ test('README embeds the packaged settings screenshot', () => {
   const png = readFileSync(resolve(root, match[1]))
   assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
   assert.equal(png.readUInt32BE(16), 680)
-  assert.equal(png.readUInt32BE(20), 1488)
+  assert.equal(png.readUInt32BE(20), 1426)
 })
 
 test('plugin metadata restores a concise localized introduction', () => {
