@@ -11,7 +11,7 @@ function loadClient(options = {}) {
   const names = [
     'eventUrl', 'notificationTitle', 'readNotificationState',
     'requestNotificationPermission', 'subscribeNotificationState',
-    'STR', 'EVENT_PATH',
+    'STR', 'EVENT_PATH', 'apiUrl', 'createTabLeader', 'addPattern', 'volumeGain',
   ]
   const patched = source.replace(
     RETURN_LINE,
@@ -21,11 +21,15 @@ function loadClient(options = {}) {
   let definition
   const sandbox = {
     URL,
-    navigator: { language: options.language || 'zh-CN' },
+    AbortController,
+    setInterval,
+    clearInterval,
+    navigator: { language: options.language || 'zh-CN', ...(options.navigator || {}) },
     document: options.document || { baseURI: 'http://localhost:3080/' },
     window: {
       __ModuleLoader__: { load(value) { definition = value } },
       isSecureContext: options.secureContext,
+      ...(options.window || {}),
     },
     Notification: options.Notification,
   }
@@ -122,4 +126,97 @@ test('permission copy is localized and the desktop grant is reported without a p
 
   const granted = loadClient({ Notification: notificationStub('granted') })
   assert.equal(granted.readNotificationState().status, 'granted')
+})
+
+test('asset and speech endpoints resolve against the same page base as events', () => {
+  const subpath = loadClient({ document: { baseURI: 'https://example.test/ui/' } })
+  assert.equal(subpath.apiUrl('__dsh-notify/assets'), 'https://example.test/ui/__dsh-notify/assets')
+  assert.equal(
+    subpath.apiUrl('__dsh-notify/assets', { name: 'bell.wav' }),
+    'https://example.test/ui/__dsh-notify/assets?name=bell.wav',
+  )
+  const desktop = loadClient({ document: { baseURI: 'dsh-app://app/' } })
+  assert.equal(desktop.apiUrl('__dsh-notify/speech'), 'dsh-app://app/__dsh-notify/speech')
+})
+
+test('Web Locks selects the first tab as primary and promotes a waiting tab when granted', () => {
+  let locked = false
+  const waiting = []
+  const locks = {
+    request(name, options, callback) {
+      if (!locked) {
+        locked = true
+        return Promise.resolve(callback())
+      }
+      waiting.push(callback)
+      return new Promise(() => {})
+    },
+  }
+  const first = loadClient({ navigator: { locks } }).createTabLeader()
+  const second = loadClient({ navigator: { locks } }).createTabLeader()
+  assert.equal(first.isPrimary(), true)
+  assert.equal(second.isPrimary(), false)
+  waiting.shift()()
+  assert.equal(second.isPrimary(), true)
+  first.dispose()
+  second.dispose()
+  assert.equal(first.isPrimary(), false)
+  assert.equal(second.isPrimary(), false)
+})
+
+test('without Web Locks a localStorage lease selects one primary tab', () => {
+  const data = new Map()
+  const localStorage = {
+    getItem: (key) => (data.has(key) ? data.get(key) : null),
+    setItem: (key, value) => data.set(key, String(value)),
+  }
+  const first = loadClient({ window: { localStorage } }).createTabLeader()
+  const second = loadClient({ window: { localStorage } }).createTabLeader()
+  assert.equal(first.isPrimary(), true)
+  assert.equal(second.isPrimary(), false)
+  const lease = JSON.parse(data.get('dsh-notify-primary-tab'))
+  data.set('dsh-notify-primary-tab', JSON.stringify({ owner: lease.owner, expires: Date.now() - 1 }))
+  const third = loadClient({ window: { localStorage } }).createTabLeader()
+  assert.equal(third.isPrimary(), true)
+  first.dispose()
+  second.dispose()
+  third.dispose()
+})
+
+test('custom sound cues replace synthesized tones at the configured rhythm', () => {
+  const client = loadClient()
+  const starts = []
+  const sources = []
+  const ctx = {
+    destination: { name: 'destination' },
+    createBufferSource() {
+      const source = {
+        buffer: null,
+        connect() {},
+        start(when) { starts.push(when) },
+        stop() {},
+      }
+      sources.push(source)
+      return source
+    },
+    createGain() {
+      return { gain: { value: 0 }, connect() {} }
+    },
+  }
+  const buffer = { duration: 0.5 }
+  const nodes = []
+  client.addPattern(
+    ctx,
+    nodes,
+    'completed',
+    100,
+    10,
+    { doneInterval: 5, doneRate: 2, doneExtraGroups: 1 },
+    ctx.destination,
+    buffer,
+  )
+  assert.equal(nodes.length, 4)
+  assert.deepEqual(starts, [10, 10.5, 15, 15.5])
+  assert.ok(sources.every((source) => source.buffer === buffer))
+  assert.ok(nodes.every((node) => typeof node.dshNotifyEnd === 'number'))
 })

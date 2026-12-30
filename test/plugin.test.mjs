@@ -21,11 +21,14 @@ test('README embeds the packaged settings screenshot', () => {
 test('plugin metadata restores a concise localized introduction', () => {
   const manifest = JSON.parse(read('package.json'))
   assert.equal(manifest.name, '@koicarpya/dsh-notify')
-  assert.equal(manifest.version, '0.6.0-rc.1')
+  assert.equal(manifest.version, '0.6.0-rc.2')
   assert.equal(manifest.publishConfig?.access, 'public')
   assert.equal(manifest.description, 'A cross-platform notification plugin for DeepSeek Harness Desktop and Web.')
   assert.ok(manifest.files.includes('docs'))
   assert.ok(manifest.files.includes('lib/summary.js'))
+  assert.ok(manifest.files.includes('lib/sounds.js'))
+  assert.ok(manifest.files.includes('lib/speech.js'))
+  assert.ok(manifest.files.includes('icon-notify.png'))
   const descriptions = {
     zh: '适用于 DeepSeek Harness 桌面端与 Web 端的跨平台通知插件。',
     en: 'A cross-platform notification plugin for DeepSeek Harness Desktop and Web.',
@@ -110,4 +113,28 @@ test('README documents cross-platform web usage and permission requirements', ()
     assert.ok(readme.includes(expected), `README is missing ${expected}`)
   }
   assert.equal(readme.includes('Windows 系统通知'), false)
+})
+
+test('README documents custom sounds, voice reading, and multi-tab behavior', () => {
+  const readme = read('README.md')
+  for (const expected of [
+    '## 自定义音效',
+    '## 语音朗读',
+    '2 MiB',
+    '10 秒',
+    '<DSH_HOME>/dsh-notify/sounds/',
+    'textToSpeech',
+    '按提交给 DeepSeek 语音合成接口的字符计费',
+    '主标签',
+    '打开对应的 DSH 会话',
+  ]) {
+    assert.ok(readme.includes(expected), `README is missing ${expected}`)
+  }
+})
+
+test('packaged notification icon is a valid 128px PNG', () => {
+  const png = readFileSync(resolve(root, 'icon-notify.png'))
+  assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
+  assert.equal(png.readUInt32BE(16), 128)
+  assert.equal(png.readUInt32BE(20), 128)
 })

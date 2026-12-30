@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { apply } from '../index.js'
 
 function setup(stream) {
   const handlers = new Map()
-  let routeHandler
+  const routes = []
   const calls = []
   const llm = {
     async prepareCall(config, signal, configure) {
@@ -36,11 +38,23 @@ function setup(stream) {
       if (!names.includes('webServer')) return
       callback({
         effect(fn) { return fn() },
-        webServer: { register(route) { routeHandler = route.handler; return () => {} } },
+        webServer: {
+          register(route) {
+            routes.push(route)
+            return () => {}
+          },
+        },
       })
     },
   }
-  apply(ctx, { volume: 100, popup: true })
+  const previousHome = process.env.DSH_HOME
+  process.env.DSH_HOME = join(tmpdir(), `dsh-notify-no-home-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+  try {
+    apply(ctx, { volume: 100, popup: true })
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previousHome
+  }
   const session = {
     id: 's1',
     header: {},
@@ -51,7 +65,8 @@ function setup(stream) {
   }
   const events = () => {
     let body
-    routeHandler(
+    const route = routes.find((entry) => entry.kind === 'exact' && entry.path === '/__dsh-notify/events')
+    route.handler(
       { method: 'GET', url: '/__dsh-notify/events?after=0' },
       { writeHead() {}, end(value) { body = JSON.parse(value) } },
     )

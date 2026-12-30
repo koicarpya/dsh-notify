@@ -1,13 +1,24 @@
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import z from '@deepseek-ai/schemastery'
 import { createNotificationEngine } from './lib/engine.js'
 import { createNotificationSummarizer, summaryFallback } from './lib/summary.js'
+import { AssetError, MAX_ASSET_BYTES, createSoundStore } from './lib/sounds.js'
+import { SPEECH_TEST_SENTENCES, createSpeechService, getSpeechErrorCode } from './lib/speech.js'
 
 const ENTRY_ID = 'dsh-notify'
 const EVENT_ROUTE = '/__dsh-notify/events'
+const ASSETS_ROUTE = '/__dsh-notify/assets'
+const SPEECH_ROUTE = '/__dsh-notify/speech'
+const SPEECH_STATUS_ROUTE = '/__dsh-notify/speech/status'
+const ICON_ROUTE = '/__dsh-notify/icon'
 const LOG_FILE = join(tmpdir(), 'dsh-notify-host.log')
+const SUMMARY_RETENTION_MS = 5 * 60 * 1000
+let notificationIcon = null
+try {
+  notificationIcon = readFileSync(new URL('./icon-notify.png', import.meta.url))
+} catch {}
 
 function debug(message) {
   try {
@@ -44,6 +55,14 @@ export function normalizeConfig(raw) {
     const gap = Number(timing('burstGap'))
     return Number.isFinite(seconds) && Number.isFinite(gap) ? seconds + gap : 2
   })()
+  const soundId = (key) => {
+    const value = readValue(input[key])
+    return typeof value === 'string' ? value.trim().slice(0, 80) : ''
+  }
+  const voiceFlag = (key) => {
+    const value = readValue(input[key])
+    return value === undefined || value === null ? true : value !== false
+  }
   return {
     volume: Number.isFinite(volume) ? Math.min(100, Math.max(0, volume)) : 80,
     popup: readValue(input.popup) !== false,
@@ -64,6 +83,17 @@ export function normalizeConfig(raw) {
       interruptedRate: clampNumber(timing('interruptedRate'), clampNumber(timing('burstBeats'), 3, 1, 10, true), 1, 10, true),
       interruptedExtraGroups,
     },
+    sounds: {
+      waiting: soundId('waitingSound'),
+      completed: soundId('completedSound'),
+      interrupted: soundId('interruptedSound'),
+    },
+    voice: readValue(input.voice) === true,
+    voiceKinds: {
+      waiting: voiceFlag('waitingVoice'),
+      completed: voiceFlag('completedVoice'),
+      interrupted: voiceFlag('interruptedVoice'),
+    },
   }
 }
 
@@ -75,6 +105,13 @@ function textField(value) {
 export const Config = z.object({
   volume: z.number().min(0).max(100).step(5).default(80).description('提示音音量，0 为静音').volatile(),
   popup: z.boolean().default(true).description('当 DSH 不在前台时发送系统通知').volatile(),
+  waitingSound: z.string().default('').description('等待处理：自定义音效资产 id，留空使用默认提示音').volatile(),
+  completedSound: z.string().default('').description('任务完成：自定义音效资产 id，留空使用默认提示音').volatile(),
+  interruptedSound: z.string().default('').description('任务中断：自定义音效资产 id，留空使用默认提示音').volatile(),
+  voice: z.boolean().default(false).description('语音朗读通知摘要（使用内置朗读的同一语音服务，按字符计费）').volatile(),
+  waitingVoice: z.boolean().default(true).description('等待处理：朗读摘要').volatile(),
+  completedVoice: z.boolean().default(true).description('任务完成：朗读摘要').volatile(),
+  interruptedVoice: z.boolean().default(true).description('任务中断：朗读摘要').volatile(),
   waitInterval: z.number().min(1).max(60).step(1).default(3).description('等待处理：重复间隔（秒）').volatile(),
   waitRate: z.number().min(1).max(10).step(1).default(1).description('等待处理：组内次数（次/秒）').volatile(),
   waitExtraGroups: z.number().min(0).max(20).step(1).default(2).description('等待处理：额外组数（组）').volatile(),
@@ -151,6 +188,33 @@ export function apply(ctx, initialConfig) {
   const summarizer = createNotificationSummarizer(ctx, { debug })
   const sessionRefs = new Map()
   const pendingSummaries = new Map()
+  const notificationSummaries = new Map()
+  const soundStore = createSoundStore({ debug })
+  const speechService = createSpeechService({
+    getService: () => (typeof ctx.get === 'function' ? ctx.get('textToSpeech') : undefined),
+    debug,
+  })
+
+  const referencedSoundIds = () => {
+    const config = normalizeConfig(rawConfig)
+    return Object.values(config.sounds).filter(Boolean)
+  }
+
+  const rememberSummary = (id, summary, kind, voice) => {
+    notificationSummaries.delete(id)
+    notificationSummaries.set(id, { summary, kind, voice: voice === true, at: Date.now() })
+    while (notificationSummaries.size > 80) notificationSummaries.delete(notificationSummaries.keys().next().value)
+  }
+
+  const summaryFor = (id) => {
+    const item = notificationSummaries.get(id)
+    if (!item) return null
+    if (Date.now() - item.at > SUMMARY_RETENTION_MS) {
+      notificationSummaries.delete(id)
+      return null
+    }
+    return item
+  }
 
   const rememberSession = (session) => {
     if (!session || typeof session.id !== 'string') return
@@ -193,6 +257,7 @@ export function apply(ctx, initialConfig) {
     if (!record) return
     if (record.type === 'notify') {
       const config = normalizeConfig(rawConfig)
+      const voiceForKind = config.voice === true && config.voiceKinds[record.kind] === true
       broadcast({
         type: 'notify',
         id: record.id,
@@ -201,10 +266,12 @@ export function apply(ctx, initialConfig) {
         volume: Math.round(config.volume),
         popup: config.popup,
         timings: config.timings,
+        sound: config.sounds[record.kind] || '',
+        voice: voiceForKind,
         at: Date.now(),
       })
       debug(`notify ${record.kind} ${record.id} waiters=${waiters.size}`)
-      if (!config.popup) return
+      if (!config.popup && !voiceForKind) return
 
       const session = sessionRefs.get(record.sessionId)
       const controller = new AbortController()
@@ -217,32 +284,40 @@ export function apply(ctx, initialConfig) {
       }).then((result) => {
         if (pendingSummaries.get(record.id) !== task) return
         pendingSummaries.delete(record.id)
+        const summary = textField(result.summary)
+        rememberSummary(record.id, summary, record.kind, voiceForKind)
         broadcast({
           type: 'notifyReady',
           id: record.id,
           sessionId: record.sessionId,
           kind: record.kind,
-          summary: textField(result.summary),
-          popup: true,
+          summary,
+          popup: config.popup,
+          voice: voiceForKind,
           at: Date.now(),
         })
         debug(`notifyReady ${record.kind} ${record.id} fallback=${result.fallback}`)
       }).catch((error) => {
         if (pendingSummaries.get(record.id) !== task) return
         pendingSummaries.delete(record.id)
+        const summary = summaryFallback(record.kind)
+        rememberSummary(record.id, summary, record.kind, voiceForKind)
         broadcast({
           type: 'notifyReady',
           id: record.id,
           sessionId: record.sessionId,
           kind: record.kind,
-          summary: summaryFallback(record.kind),
-          popup: true,
+          summary,
+          popup: config.popup,
+          voice: voiceForKind,
           at: Date.now(),
         })
         debug(`notifyReady fallback after unexpected error: ${String(error)}`)
       })
     } else if (record.type === 'resolveWaiting') {
       cancelPendingSummary(record.id)
+      notificationSummaries.delete(record.id)
+      speechService.cancel(record.id)
       broadcast({ type: 'resolveWaiting', id: record.id, sessionId: record.sessionId, at: Date.now() })
       debug(`resolveWaiting ${record.id} waiters=${waiters.size}`)
     }
@@ -250,10 +325,32 @@ export function apply(ctx, initialConfig) {
 
   const engine = createNotificationEngine({ emit: notifyEngine })
 
+  const cleanupTimer = setInterval(() => {
+    try {
+      soundStore.cleanup(referencedSoundIds())
+      speechService.cleanup()
+      const cutoff = Date.now() - SUMMARY_RETENTION_MS
+      for (const [id, item] of notificationSummaries) {
+        if (cutoff > item.at) notificationSummaries.delete(id)
+      }
+    } catch (error) {
+      debug('cleanup failed: ' + String(error))
+    }
+  }, 60 * 60 * 1000)
+  cleanupTimer.unref?.()
+  try {
+    soundStore.cleanup(referencedSoundIds())
+  } catch (error) {
+    debug('sound cleanup failed: ' + String(error))
+  }
+
   ctx.effect(() => () => {
+    clearInterval(cleanupTimer)
     engine.dispose()
     for (const task of pendingSummaries.values()) task.controller.abort()
     pendingSummaries.clear()
+    notificationSummaries.clear()
+    speechService.dispose()
     sessionRefs.clear()
     for (const waiter of [...waiters]) {
       waiters.delete(waiter)
@@ -264,8 +361,223 @@ export function apply(ctx, initialConfig) {
     }
   })
 
+  const sendJson = (res, status, body) => {
+    try {
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+      res.end(JSON.stringify(body))
+    } catch {}
+  }
+
+  const readBody = (req, limit) => new Promise((resolve, reject) => {
+    let size = 0
+    let overflow = false
+    const chunks = []
+    req.on('data', (chunk) => {
+      if (overflow) return
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      size += buffer.length
+      if (size > limit) {
+        overflow = true
+        chunks.length = 0
+        reject(Object.assign(new Error('Payload too large'), { code: 'too-large' }))
+        return
+      }
+      chunks.push(buffer)
+    })
+    req.on('end', () => {
+      if (!overflow) resolve(Buffer.concat(chunks))
+    })
+    req.on('error', (error) => {
+      if (!overflow) reject(error)
+    })
+  })
+
+  const handleAssets = async (req, res) => {
+    let url
+    try {
+      url = new URL(req.url, 'http://dsh-notify.local')
+    } catch {
+      sendJson(res, 400, { error: 'bad-request' })
+      return
+    }
+    const suffix = url.pathname.slice(ASSETS_ROUTE.length)
+    if (req.method === 'GET') {
+      if (!suffix || suffix === '/') {
+        sendJson(res, 200, { assets: soundStore.list() })
+        return
+      }
+      if (!suffix.startsWith('/')) {
+        sendJson(res, 404, { error: 'not-found' })
+        return
+      }
+      let id
+      try { id = decodeURIComponent(suffix.slice(1)) } catch { sendJson(res, 400, { error: 'bad-id' }); return }
+      const found = soundStore.get(id)
+      if (!found) {
+        sendJson(res, 404, { error: 'not-found' })
+        return
+      }
+      try {
+        res.writeHead(200, {
+          'Content-Type': found.meta.mime,
+          'Content-Length': String(found.data.length),
+          'Cache-Control': 'no-store',
+        })
+        res.end(found.data)
+      } catch {}
+      return
+    }
+    if (req.method === 'POST') {
+      if (suffix) {
+        sendJson(res, 404, { error: 'not-found' })
+        return
+      }
+      const name = url.searchParams.get('name') || ''
+      if (!name) {
+        sendJson(res, 400, { error: 'invalid-name' })
+        return
+      }
+      const declared = Number(req.headers?.['content-length'])
+      if (Number.isFinite(declared) && declared > MAX_ASSET_BYTES) {
+        sendJson(res, 413, { error: 'too-large' })
+        try { req.resume() } catch {}
+        return
+      }
+      let body
+      try {
+        body = await readBody(req, MAX_ASSET_BYTES)
+      } catch (error) {
+        if (error?.code === 'too-large') {
+          sendJson(res, 413, { error: 'too-large' })
+          try { req.resume() } catch {}
+          return
+        }
+        sendJson(res, 400, { error: 'bad-request' })
+        return
+      }
+      try {
+        sendJson(res, 200, soundStore.save(body, name))
+      } catch (error) {
+        if (error instanceof AssetError) {
+          sendJson(res, error.code === 'too-large' ? 413 : 400, { error: error.code })
+        } else {
+          debug('asset save failed: ' + String(error))
+          sendJson(res, 500, { error: 'storage-error' })
+        }
+      }
+      return
+    }
+    if (req.method === 'DELETE') {
+      if (!suffix || !suffix.startsWith('/')) {
+        sendJson(res, 404, { error: 'not-found' })
+        return
+      }
+      let id
+      try { id = decodeURIComponent(suffix.slice(1)) } catch { sendJson(res, 400, { error: 'bad-id' }); return }
+      if (!soundStore.remove(id)) {
+        sendJson(res, 404, { error: 'not-found' })
+        return
+      }
+      sendJson(res, 200, { ok: true })
+      return
+    }
+    res.writeHead(405, { Allow: 'GET, POST, DELETE' })
+    res.end()
+  }
+
+  const handleSpeechStatus = (req, res) => {
+    if (req.method !== 'GET') {
+      res.writeHead(405, { Allow: 'GET' })
+      res.end()
+      return
+    }
+    sendJson(res, 200, speechService.readStatus())
+  }
+
+  const handleIcon = (req, res) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { Allow: 'GET, HEAD' })
+      res.end()
+      return
+    }
+    if (!notificationIcon) {
+      res.writeHead(404)
+      res.end()
+      return
+    }
+    try {
+      res.writeHead(200, {
+        'Content-Type': 'image/png',
+        'Content-Length': String(notificationIcon.length),
+        'Cache-Control': 'public, max-age=86400',
+      })
+      res.end(req.method === 'HEAD' ? undefined : notificationIcon)
+    } catch {}
+  }
+
+  const handleSpeech = async (req, res) => {
+    if (req.method !== 'POST') {
+      res.writeHead(405, { Allow: 'POST' })
+      res.end()
+      return
+    }
+    let body
+    try {
+      body = await readBody(req, 4096)
+    } catch (error) {
+      sendJson(res, error?.code === 'too-large' ? 413 : 400, { error: error?.code || 'bad-request' })
+      return
+    }
+    let payload
+    try { payload = JSON.parse(body.toString('utf8') || 'null') } catch { sendJson(res, 400, { error: 'bad-request' }); return }
+    let key
+    let text
+    if (payload && typeof payload.test === 'string') {
+      const testText = Object.prototype.hasOwnProperty.call(SPEECH_TEST_SENTENCES, payload.test)
+        ? SPEECH_TEST_SENTENCES[payload.test]
+        : undefined
+      if (!testText) {
+        sendJson(res, 400, { error: 'bad-request' })
+        return
+      }
+      key = `test:${payload.test}`
+      text = testText
+    } else if (payload && typeof payload.id === 'string' && payload.id.length > 0 && payload.id.length <= 160) {
+      const item = summaryFor(payload.id)
+      if (!item) {
+        sendJson(res, 404, { error: 'notification-not-found' })
+        return
+      }
+      if (!item.voice) {
+        sendJson(res, 403, { error: 'voice-disabled' })
+        return
+      }
+      key = payload.id
+      text = item.summary
+    } else {
+      sendJson(res, 400, { error: 'bad-request' })
+      return
+    }
+    try {
+      const wav = await speechService.getAudio(key, text)
+      if (res.writableEnded) return
+      res.writeHead(200, {
+        'Content-Type': 'audio/wav',
+        'Content-Length': String(wav.length),
+        'Cache-Control': 'no-store',
+      })
+      res.end(wav)
+    } catch (error) {
+      const code = getSpeechErrorCode(error)
+      debug(`speech failed key=${key} code=${code}`)
+      if (!res.writableEnded) sendJson(res, 503, { error: code })
+    }
+  }
+
   ctx.inject(['webServer'], (webCtx) => {
-    webCtx.effect(() => webCtx.webServer.register({
+    webCtx.effect(() => {
+      const disposers = [
+        webCtx.webServer.register({
       kind: 'exact',
       path: EVENT_ROUTE,
       handler(req, res) {
@@ -308,7 +620,18 @@ export function apply(ctx, initialConfig) {
           if (waiters.delete(waiter)) clearTimeout(waiter.timer)
         })
       },
-    }))
+        }),
+        webCtx.webServer.register({ kind: 'prefix', path: ASSETS_ROUTE, handler: handleAssets }),
+        webCtx.webServer.register({ kind: 'exact', path: SPEECH_STATUS_ROUTE, handler: handleSpeechStatus }),
+        webCtx.webServer.register({ kind: 'exact', path: SPEECH_ROUTE, handler: handleSpeech }),
+        webCtx.webServer.register({ kind: 'exact', path: ICON_ROUTE, handler: handleIcon }),
+      ]
+      return () => {
+        for (const dispose of disposers) {
+          try { dispose?.() } catch {}
+        }
+      }
+    })
   })
 
   const sessionIdOfTool = (exec) => {
